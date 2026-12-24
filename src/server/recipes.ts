@@ -122,7 +122,7 @@ async function attachAuthors<T extends { author: { id: string } }>(items: T[]) {
 async function queryRecipes(filter: Record<string, unknown>) {
   return await Recipe.find(filter).sort({ createdAt: -1 }).populate({ path: 'typeIds', select: '_id name color' }).lean() as unknown as RecipeItem[];
 }
-async function details(id: string, userId: string) {
+async function details(id: string, userId?: string) {
   const recipe = await Recipe.findById(idOf(id)).populate({ path: 'typeIds', select: '_id name color' }).lean() as unknown as RecipeItem | null;
   if (!recipe) throw missingRecipe();
   const comments = (recipe.comments ?? []).map((comment) => ({
@@ -209,7 +209,10 @@ async function browse(params: URLSearchParams) {
 }
 
 async function search(params: URLSearchParams) {
-  const groceryTerms = terms(params.get('q') ?? '');
+  const ingredientParams = params.getAll('ingredient');
+  const groceryTerms = ingredientParams.length
+    ? [...new Set(ingredientParams.map((item) => item.trim()).filter(Boolean))]
+    : terms(params.get('q') ?? '');
   const ids = queryTypes(params);
   if (!groceryTerms.length && !ids.length) return [];
   const clauses: Record<string, unknown>[] = [];
@@ -260,8 +263,10 @@ export async function executeRecipes(method: string, path: string[], params: URL
   if (method === 'GET' && !first) return attachAuthors((await queryRecipes({})).map((r) => listItem(r)));
   if (method === 'GET' && first === 'browse' && path.length === 1) return browse(params);
   if (method === 'GET' && first === 'types' && path.length === 1) return (await RecipeType.find().sort({ name: 1 }).lean()).map(typeOutput);
-  if (!auth && !(method === 'GET' && first === 'by-user' && path.length === 2)) throw new HttpError(401, 'Morate biti prijavljeni');
   if (method === 'GET' && first === 'search' && path.length === 1) return search(params);
+  if (method === 'GET' && first === 'by-user' && path.length === 2) return attachAuthors((await queryRecipes({ createdBy: idOf(second) })).map((r) => listItem(r)));
+  if (method === 'GET' && path.length === 1 && /^[a-f\d]{24}$/i.test(first)) return details(first, auth?.id);
+  if (!auth) throw new HttpError(401, 'Morate biti prijavljeni');
   if (first === 'types' && ((method === 'POST' && path.length === 1) || (['PATCH', 'DELETE'].includes(method) && path.length === 2))) return changeType(method, second, body, auth!);
   if (method === 'GET' && (first === 'mine' || first === 'saved' || first === 'rated') && path.length === 1) {
     let filter: Record<string, unknown> = { createdBy: idOf(auth!.id) };
@@ -273,7 +278,6 @@ export async function executeRecipes(method: string, path: string[], params: URL
     }
     return attachAuthors((await queryRecipes(filter)).map((r) => listItem(r, first === 'mine' ? undefined : auth!.id)));
   }
-  if (method === 'GET' && first === 'by-user' && path.length === 2) return attachAuthors((await queryRecipes({ createdBy: idOf(second) })).map((r) => listItem(r)));
   if (method === 'POST' && !first) {
     const fields = await recipeFields(body);
     const author = await User.findById(idOf(auth!.id)).lean();
@@ -285,7 +289,6 @@ export async function executeRecipes(method: string, path: string[], params: URL
   if (!first || path.length > 2) throw new HttpError(404, 'Not Found');
   const recipeId = idOf(first);
   const canonicalRecipeId = String(recipeId);
-  if (method === 'GET' && path.length === 1) return details(first, auth!.id);
   if (method === 'PUT' && path.length === 1) {
     const recipe = await Recipe.findById(recipeId);
     if (!recipe) throw missingRecipe();

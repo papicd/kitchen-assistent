@@ -29,6 +29,7 @@ const recipeSchema = new Schema({
   shortDescription: { type: String, required: true, trim: true },
   description: { type: String, trim: true, default: '' },
   ingredients: { type: [String], default: [] },
+  ingredientIds: { type: [{ type: objectId, ref: 'Ingredient' }], default: [] },
   steps: { type: [String], default: [] },
   preparationTime: { type: String, trim: true, default: '' },
   servings: { type: String, trim: true, default: '' },
@@ -67,6 +68,11 @@ const recipeTypeSchema = new Schema({
   color: { type: String, required: true, trim: true, minlength: 4, maxlength: 7 },
 }, options);
 
+const ingredientSchema = new Schema({
+  name: { type: String, required: true, trim: true },
+  normalizedName: { type: String, required: true, unique: true },
+}, options);
+
 const notificationSchema = new Schema({
   userId: { type: objectId, ref: 'User', required: true, index: true },
   type: { type: String, enum: ['comment', 'followed_author_post', 'follow', 'recipe_rated', 'recipe_saved', 'saved_recipe_updated'], required: true },
@@ -100,6 +106,7 @@ const auditLogSchema = new Schema({
 export const User = (mongoose.models.User ?? mongoose.model('User', userSchema)) as Model<InferSchemaType<typeof userSchema>>;
 export const Recipe = (mongoose.models.Recipe ?? mongoose.model('Recipe', recipeSchema)) as Model<InferSchemaType<typeof recipeSchema>>;
 export const RecipeType = (mongoose.models.RecipeType ?? mongoose.model('RecipeType', recipeTypeSchema)) as Model<InferSchemaType<typeof recipeTypeSchema>>;
+export const Ingredient = (mongoose.models.Ingredient ?? mongoose.model('Ingredient', ingredientSchema)) as Model<InferSchemaType<typeof ingredientSchema>>;
 export const Notification = (mongoose.models.Notification ?? mongoose.model('Notification', notificationSchema)) as Model<InferSchemaType<typeof notificationSchema>>;
 export const Message = (mongoose.models.Message ?? mongoose.model('Message', messageSchema)) as Model<InferSchemaType<typeof messageSchema>>;
 export const AuditLog = (mongoose.models.AuditLog ?? mongoose.model('AuditLog', auditLogSchema)) as Model<InferSchemaType<typeof auditLogSchema>>;

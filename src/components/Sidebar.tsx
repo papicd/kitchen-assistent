@@ -152,7 +152,7 @@ export function Sidebar() {
       items: [
         { href: "/", label: t("home"), icon: "home" },
         { href: "/recipes", label: t("recipes"), icon: "book" },
-        ...(isLoggedIn ? [{ href: "/find", label: t("findByIngredients"), icon: "search" as const }] : []),
+        { href: "/find", label: t("findByIngredients"), icon: "search" },
       ],
     },
     ...(isLoggedIn

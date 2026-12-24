@@ -48,6 +48,11 @@ export type RecipeType = {
   color: string;
 };
 
+export type Ingredient = {
+  id: string;
+  name: string;
+};
+
 export type RecipeAuthor = {
   id: string;
   firstName: string;
@@ -128,7 +133,7 @@ export type RecipeListItem = {
   media?: Media[];
 };
 
-export type RecipeDetails = RecipeListItem & {
+export type RecipeDetails = Omit<RecipeListItem, 'currentUserRating'> & {
   description: string;
   steps: string[];
   createdBy: string;

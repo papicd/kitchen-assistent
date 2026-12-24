@@ -12,10 +12,13 @@ async function dispatch(request: Request, context: Context) {
     const method = request.method;
     const isPublic = method === 'GET' && (
       path.length === 0 ||
-      (path.length === 1 && (path[0] === 'browse' || path[0] === 'types')) ||
+      (path.length === 1 && (['browse', 'types', 'search'].includes(path[0]) || /^[a-f\d]{24}$/i.test(path[0]))) ||
       (path.length === 2 && path[0] === 'by-user')
     );
-    const auth = isPublic ? null : await getAuth(request);
+    if (request.headers.has('authorization') && !request.headers.get('authorization')) {
+      throw new HttpError(401, 'Missing token');
+    }
+    const auth = await getAuth(request, !isPublic);
     if (path[0] === 'types' && (
       (method === 'POST' && path.length === 1) ||
       ((method === 'PATCH' || method === 'DELETE') && path.length === 2)

@@ -1,4 +1,4 @@
-import { ApiError, AuthError, getRecipeTypes, getRecipesPage } from './api';
+import { ApiError, AuthError, getRecipe, getRecipeTypes, getRecipesPage, searchIngredients, searchRecipes } from './api';
 
 describe('api module', () => {
   beforeEach(() => {
@@ -17,6 +17,52 @@ describe('api module', () => {
     const err = new AuthError();
     expect(err.message).toBe('Morate se ponovo prijaviti');
     expect(err.name).toBe('AuthError');
+  });
+
+  it('encodes ingredient suggestions query and propagates API errors', async () => {
+    const fetchMock = global.fetch as unknown as jest.Mock;
+    const items = [{ id: '1', name: 'Crni luk' }];
+    fetchMock.mockResolvedValueOnce({ ok: true, status: 200, json: async () => items });
+    expect(await searchIngredients('crni & luk')).toEqual(items);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/ingredients?q=crni+%26+luk');
+
+    fetchMock.mockResolvedValueOnce({ ok: false, status: 500, json: async () => ({ message: 'Internal server error' }) });
+    await expect(searchIngredients('cr')).rejects.toMatchObject({ name: 'ApiError', status: 500 });
+  });
+
+  it('passes each ingredient as a separate recipe search parameter', async () => {
+    const fetchMock = global.fetch as unknown as jest.Mock;
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => [] });
+
+    await searchRecipes('', 'token', ['type1', 'type2'], ['crni luk', 'so & biber']);
+    const [url, options] = fetchMock.mock.calls[0];
+    const params = new URLSearchParams(url.split('?')[1]);
+    expect(params.get('q')).toBe('');
+    expect(params.get('typeIds')).toBe('type1,type2');
+    expect(params.getAll('ingredient')).toEqual(['crni luk', 'so & biber']);
+    expect(options.headers.Authorization).toBe('Bearer token');
+
+    await searchRecipes('pasta', 'token');
+    const defaultParams = new URLSearchParams(fetchMock.mock.calls[1][0].split('?')[1]);
+    expect(defaultParams.getAll('ingredient')).toEqual([]);
+    expect(defaultParams.get('typeIds')).toBeNull();
+  });
+
+  it('allows guest detail and ingredient searches while forwarding supplied tokens', async () => {
+    const fetchMock = global.fetch as unknown as jest.Mock;
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({}) });
+
+    await getRecipe('recipe-id');
+    await getRecipe('recipe-id', null);
+    await searchRecipes('pasta');
+    await searchRecipes('', null, [], ['crni luk']);
+    for (const [, options] of fetchMock.mock.calls) {
+      expect(options.headers.Authorization).toBeUndefined();
+    }
+    expect(fetchMock.mock.calls[3][0]).toContain('ingredient=crni+luk');
+
+    await getRecipe('recipe-id', 'token');
+    expect(fetchMock.mock.calls[4][1].headers.Authorization).toBe(`Bearer ${'token'}`);
   });
 
   it('builds browse query params correctly', async () => {

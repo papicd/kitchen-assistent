@@ -42,11 +42,11 @@ describe('home dashboard', () => {
     } as ReturnType<typeof useAuth>);
   });
 
-  it('uses the real featured recipe photo and sends guests to browse', async () => {
+  it('uses the real featured recipe photo and links guests to details', async () => {
     const { container } = render(<Home />);
     expect(await screen.findByText('Tomato pasta')).toBeInTheDocument();
     expect(container.querySelector('img')?.getAttribute('src')).toBe(recipe.media[0].url);
-    expect(screen.getAllByRole('link', { name: /homeFeature1/ })[0]).toHaveAttribute('href', '/recipes');
+    expect(screen.getByRole('link', { name: /dashboardViewRecipe/ })).toHaveAttribute('href', '/recipes/recipe-1');
     expect(getRecipesPage).toHaveBeenCalledWith({ limit: 12, sort: 'rating' });
   });
 

@@ -1,382 +1,260 @@
 "use client";
 
 import Link from "next/link";
-import { FormEvent, useEffect, useRef, useState } from "react";
+import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
 import { PageSpinner } from "@/components/PageSpinner";
 import { RecipeTypeBadges } from "@/components/RecipeTypeBadges";
 import { StarRating } from "@/components/StarRating";
 import {
-  addRecipeToCollection,
-  getRecipeCollections,
-  getRecipeTypes,
-  getSavedRecipes,
-  searchRecipes,
-  toggleSaveRecipe,
+  addRecipeToCollection, getRecipeCollections, getRecipeTypes, getSavedRecipes,
+  searchIngredients, searchRecipes, toggleSaveRecipe,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/useTranslation";
-import { RecipeCollection, RecipeListItem, RecipeType } from "@/lib/types";
-import styles from "../page.module.scss";
-import warm from "../recipes/warm-recipes.module.scss";
+import type { Ingredient, RecipeCollection, RecipeListItem, RecipeType } from "@/lib/types";
+import styles from "./page.module.scss";
 
 export default function FindPage() {
   const { token, isLoggedIn, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
+  const [ingredients, setIngredients] = useState<string[]>([]);
+  const [input, setInput] = useState("");
+  const [suggestions, setSuggestions] = useState<Ingredient[]>([]);
+  const [suggestionState, setSuggestionState] = useState<"idle" | "loading" | "ready" | "error">("idle");
+  const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const [types, setTypes] = useState<RecipeType[]>([]);
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [recipes, setRecipes] = useState<RecipeListItem[]>([]);
+  const [searchState, setSearchState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [savingId, setSavingId] = useState<string | null>(null);
   const [collections, setCollections] = useState<RecipeCollection[]>([]);
-  const [busyCollectionRecipeId, setBusyCollectionRecipeId] = useState<string | null>(null);
-  const [selectedCollectionByRecipe, setSelectedCollectionByRecipe] = useState<Record<string, string>>({});
-  const [openCollectionPickerRecipeId, setOpenCollectionPickerRecipeId] = useState<string | null>(null);
-  const [recipeTypes, setRecipeTypes] = useState<RecipeType[]>([]);
-  const [selectedTypeIds, setSelectedTypeIds] = useState<string[]>([]);
-  const [groceriesInput, setGroceriesInput] = useState("");
-  const [isSearching, setIsSearching] = useState(false);
-  const searchRequestIdRef = useRef(0);
+  const [selectedCollection, setSelectedCollection] = useState<Record<string, string>>({});
+  const [busyCollection, setBusyCollection] = useState<string | null>(null);
+  const searchId = useRef(0);
 
   useEffect(() => {
-    getRecipeTypes()
-      .then(setRecipeTypes)
-      .catch(() => {
-        setRecipeTypes([]);
-      });
-  }, []);
+    let active = true;
+    getRecipeTypes().then((items) => { if (active) setTypes(items); })
+      .catch((error) => { if (active) showApiError(error, t("searchFailed")); });
+    return () => { active = false; };
+  }, [showApiError, t]);
 
   useEffect(() => {
-    if (!token || !isLoggedIn) {
-      setCollections([]);
-      setSelectedCollectionByRecipe({});
-      setOpenCollectionPickerRecipeId(null);
-      return;
+    let active = true;
+    if (token && isLoggedIn) {
+      Promise.all([getSavedRecipes(token), getRecipeCollections(token)])
+        .then(([saved, items]) => {
+          if (active) { setSavedIds(saved.map((recipe) => recipe.id)); setCollections(items); }
+        })
+        .catch((error) => { if (active) showApiError(error, t("searchFailed")); });
     }
+    return () => { active = false; };
+  }, [token, isLoggedIn, showApiError, t]);
 
-    getRecipeCollections(token)
-      .then(setCollections)
-      .catch(() => {
-        setCollections([]);
-      });
-  }, [isLoggedIn, token]);
+  useEffect(() => {
+    let active = true;
+    const query = input.trim();
+    if (query.length < 2) return () => { active = false; };
+    const timeout = window.setTimeout(() => {
+      setSuggestionState("loading");
+      searchIngredients(query).then((items) => {
+        if (active) { setSuggestions(items); setSuggestionState("ready"); setActiveSuggestion(-1); }
+      }).catch(() => { if (active) { setSuggestions([]); setSuggestionState("error"); } });
+    }, 250);
+    return () => { active = false; window.clearTimeout(timeout); };
+  }, [input]);
 
-  async function runSearch(query: string, typeIds: string[] = selectedTypeIds) {
-    if (!token) {
-      showApiError(new Error(t("mustBeLogged")), t("mustBeLogged"));
-      return;
+  useEffect(() => {
+    const id = ++searchId.current;
+    if (!ingredients.length && !selectedTypes.length) return;
+    let active = true;
+    searchRecipes("", token, selectedTypes, ingredients).then((items) => {
+      if (active && id === searchId.current) { setRecipes(items); setSearchState("ready"); }
+    }).catch((error) => {
+      if (active && id === searchId.current) {
+        setSearchState("error");
+        showApiError(error, t("searchFailed"));
+      }
+    });
+    return () => { active = false; };
+  }, [ingredients, selectedTypes, token, isLoggedIn, showApiError, t]);
+
+  function addIngredient(value: string) {
+    const name = value.trim().replace(/\s+/g, " ");
+    if (!name) return;
+    if (!ingredients.some((item) => item.toLocaleLowerCase() === name.toLocaleLowerCase())) {
+      setSearchState("loading");
+      setIngredients((current) => [...current, name]);
     }
+    setInput("");
+    setSuggestions([]);
+    setSuggestionsOpen(false);
+    setSuggestionState("idle");
+    setActiveSuggestion(-1);
+  }
 
-    const requestId = searchRequestIdRef.current + 1;
-    searchRequestIdRef.current = requestId;
-    setIsSearching(true);
+  function removeIngredient(name: string) {
+    setSearchState("loading");
+    setIngredients((current) => current.filter((item) => item !== name));
+  }
 
-    try {
-      const foundRecipes = await searchRecipes(query, token, typeIds);
-      const savedRecipes = await getSavedRecipes(token);
-
-      if (requestId !== searchRequestIdRef.current) {
-        return;
-      }
-
-      setRecipes(foundRecipes);
-      setSavedIds(savedRecipes.map((recipe) => recipe.id));
-    } catch (searchError) {
-      if (requestId === searchRequestIdRef.current) {
-        showApiError(searchError, t("searchFailed"));
-      }
-    } finally {
-      if (requestId === searchRequestIdRef.current) {
-        setIsSearching(false);
-      }
+  function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") { setSuggestionsOpen(false); setActiveSuggestion(-1); }
+    if (event.key === "ArrowDown" && suggestionsOpen && suggestions.length) {
+      event.preventDefault();
+      setActiveSuggestion((current) => (current + 1) % suggestions.length);
+    }
+    if (event.key === "ArrowUp" && suggestionsOpen && suggestions.length) {
+      event.preventDefault();
+      setActiveSuggestion((current) => (current <= 0 ? suggestions.length - 1 : current - 1));
+    }
+    if (event.key === "Enter" && activeSuggestion >= 0 && suggestionsOpen) {
+      event.preventDefault();
+      addIngredient(suggestions[activeSuggestion].name);
     }
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    await runSearch(groceriesInput);
+    addIngredient(input);
   }
 
-  async function handleSave(recipeId: string) {
-    if (!token) {
-      return;
-    }
-
-    setSavingId(recipeId);
-
+  async function handleSave(id: string) {
+    if (!token) return;
+    setSavingId(id);
     try {
-      const result = await toggleSaveRecipe(recipeId, token);
-      setSavedIds((prev) => {
-        const hasRecipe = prev.includes(recipeId);
-
-        if (result.saved && !hasRecipe) {
-          return [...prev, recipeId];
-        }
-
-        if (!result.saved && hasRecipe) {
-          return prev.filter((id) => id !== recipeId);
-        }
-
-        return prev;
-      });
+      const result = await toggleSaveRecipe(id, token);
+      setSavedIds((current) => result.saved ? [...new Set([...current, id])] : current.filter((item) => item !== id));
       showSuccess(t(result.saved ? "recipeSavedToCollection" : "recipeRemovedFromCollection"));
-    } catch (err) {
-      showApiError(err, t("saveFailed"));
-    } finally {
-      setSavingId(null);
-    }
+    } catch (error) { showApiError(error, t("saveFailed")); }
+    finally { setSavingId(null); }
   }
 
-  async function handleAddToCollection(recipeId: string) {
-    if (!token) {
-      return;
-    }
-
-    const collectionId = selectedCollectionByRecipe[recipeId];
-    if (!collectionId) {
-      return;
-    }
-
-    setBusyCollectionRecipeId(recipeId);
-
+  async function handleCollection(id: string) {
+    if (!token || !selectedCollection[id]) return;
+    setBusyCollection(id);
     try {
-      const updated = await addRecipeToCollection(collectionId, recipeId, token);
-      setCollections((prev) => prev.map((collection) => (collection.id === collectionId ? updated : collection)));
-      setSavedIds((prev) => (prev.includes(recipeId) ? prev : [...prev, recipeId]));
+      const updated = await addRecipeToCollection(selectedCollection[id], id, token);
+      setCollections((current) => current.map((item) => item.id === updated.id ? updated : item));
+      setSavedIds((current) => [...new Set([...current, id])]);
       showSuccess(t("recipeAddedToNamedCollection", { name: updated.name }));
-    } catch (err) {
-      showApiError(err, t("collectionAddRecipeFailed"));
-    } finally {
-      setBusyCollectionRecipeId(null);
-    }
+    } catch (error) { showApiError(error, t("collectionAddRecipeFailed")); }
+    finally { setBusyCollection(null); }
   }
 
-  function getSelectedCollectionName(recipeId: string) {
-    const selectedId = selectedCollectionByRecipe[recipeId];
-    if (!selectedId) return t("chooseCollection");
-    const selected = collections.find((collection) => collection.id === selectedId);
-    return selected?.name ?? t("chooseCollection");
-  }
-
-  function toggleTypeId(typeId: string) {
-    const nextIds = selectedTypeIds.includes(typeId)
-      ? selectedTypeIds.filter((id) => id !== typeId)
-      : [...selectedTypeIds, typeId];
-
-    setSelectedTypeIds(nextIds);
-    void runSearch(groceriesInput, nextIds);
-  }
-
-  function selectAllTypes() {
-    const nextIds = recipeTypes.map((type) => type.id);
-    setSelectedTypeIds(nextIds);
-    void runSearch(groceriesInput, nextIds);
-  }
-
-  if (!isLoggedIn) {
-    return (
-      <main className={`${styles.page} ${warm.page}`}>
-        <section className={styles.card}>
-          <h1>{t("searchAvailableAfterLogin")}</h1>
-          <p className={styles.muted}>{t("loginAndSearch")}</p>
-          <div className={styles.actions}>
-            <Link href="/login">{t("login")}</Link>
-          </div>
-        </section>
-      </main>
-    );
-  }
-
+  const hasCriteria = ingredients.length > 0 || selectedTypes.length > 0;
+  const dropdownOpen = suggestionsOpen && input.trim().length >= 2;
   return (
     <main className={styles.page}>
-      <header className={styles.pageHeader}>
-        <div>
-          <h1>{t("findTitle")}</h1>
-          <p>{t("findDescription")}</p>
+      <header className={styles.hero}>
+        <div className={styles.heroCopy}>
+          <span className={styles.eyebrow}><Icon name="sparkles" size={15} /> {t("pantryEyebrow")}</span>
+          <h1>{t("pantryTitle")}</h1>
+          <p>{t("pantryIntro")}</p>
+        </div>
+        <div className={styles.heroIllustration} aria-hidden="true">
+          <span className={styles.heroCircle}><Icon name="chefHat" size={70} strokeWidth={1.2} /></span>
+          <span className={styles.heroSparkle}><Icon name="sparkles" size={30} /></span>
         </div>
       </header>
 
-      <form className={`${styles.form} ${styles.searchPanel} ${warm.searchPanel}`} onSubmit={handleSubmit}>
-        <div className={styles.field}>
-          <label htmlFor="groceries">{t("ingredientsFieldLabel")}</label>
-          {groceriesInput.trim() ? (
-            <div className={warm.ingredientChips}>
-              {groceriesInput.split(/[,\s]+/).filter(Boolean).map((ingredient, index) => (
-                <button
-                  type="button"
-                  key={`${ingredient}-${index}`}
-                  aria-label={`${t("delete")} ${ingredient}`}
-                  onClick={() => setGroceriesInput(
-                    groceriesInput.split(/[,\s]+/).filter(Boolean).filter((_, itemIndex) => itemIndex !== index).join(", "),
-                  )}
-                >
-                  {ingredient} <span aria-hidden="true">×</span>
-                </button>
-              ))}
+      <div className={styles.workspace}>
+        <aside className={styles.pantry}>
+          <div className={styles.sectionLabel}><span>01</span> {t("pantryStep")}</div>
+          <h2>{t("pantryHeading")}</h2>
+          <p className={styles.help}>{t("pantryHelp")}</p>
+          <form onSubmit={handleSubmit} className={styles.ingredientForm}>
+            <label className={styles.srOnly} htmlFor="ingredient-search">{t("pantryAddIngredient")}</label>
+            <div className={styles.inputWrap}>
+              <Icon name="search" size={19} />
+              <input id="ingredient-search" value={input} placeholder={t("pantryPlaceholder")} autoComplete="off"
+                role="combobox" aria-autocomplete="list" aria-expanded={dropdownOpen} aria-controls="ingredient-suggestions"
+                aria-activedescendant={dropdownOpen && activeSuggestion >= 0 ? `ingredient-option-${activeSuggestion}` : undefined}
+                onFocus={() => setSuggestionsOpen(true)}
+                onBlur={() => setSuggestionsOpen(false)}
+                onKeyDown={handleInputKeyDown}
+                onChange={(event) => {
+                  setInput(event.target.value); setSuggestions([]); setSuggestionState("idle");
+                  setSuggestionsOpen(true); setActiveSuggestion(-1);
+                }} />
+              {dropdownOpen ? <div className={styles.dropdown}>
+                {suggestionState === "loading" || suggestionState === "idle" ? <p role="status">{t("pantrySuggestionsLoading")}</p> : null}
+                {suggestionState === "error" ? <p role="alert">{t("pantrySuggestionsError")}</p> : null}
+                {suggestionState === "ready" && !suggestions.length ? <p>{t("pantrySuggestionsEmpty")}</p> : null}
+                <ul role="listbox" id="ingredient-suggestions">
+                  {suggestions.map((item, index) => <li role="option" aria-selected={index === activeSuggestion} id={`ingredient-option-${index}`} key={item.id}>
+                    <button type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => addIngredient(item.name)}>
+                      <span>{item.name}</span><Icon name="plus" size={16} />
+                    </button>
+                  </li>)}
+                </ul>
+              </div> : null}
             </div>
-          ) : null}
-          <input
-            id="groceries"
-            name="groceries"
-            value={groceriesInput}
-            placeholder={t("ingredientsFieldPlaceholder")}
-            onChange={(event) => setGroceriesInput(event.target.value)}
-          />
-        </div>
-        <div className={styles.field}>
-          <label htmlFor="findTypeIds">{t("recipeTypesLabel")}</label>
-          <div id="findTypeIds" className={styles.typeQuickFilters}>
-            <button
-              type="button"
-              className={`${styles.typeQuickFilterBtn} ${selectedTypeIds.length === 0 ? styles.typeQuickFilterBtnActive : ""}`}
-              aria-pressed={selectedTypeIds.length === 0}
-              onClick={() => {
-                setSelectedTypeIds([]);
-                void runSearch(groceriesInput, []);
-              }}
-            >
-              {t("reset")}
-            </button>
-            <button
-              type="button"
-              className={`${styles.typeQuickFilterBtn} ${selectedTypeIds.length > 0 && selectedTypeIds.length === recipeTypes.length ? styles.typeQuickFilterBtnActive : ""}`}
-              aria-pressed={selectedTypeIds.length > 0 && selectedTypeIds.length === recipeTypes.length}
-              onClick={selectAllTypes}
-              disabled={recipeTypes.length === 0}
-            >
-              {t("selectAllTypes")}
-            </button>
-            {recipeTypes.map((type) => {
-              const active = selectedTypeIds.includes(type.id);
-              return (
-                <button
-                  key={type.id}
-                  type="button"
-                  className={`${styles.typeQuickFilterBtn} ${active ? styles.typeQuickFilterBtnActive : ""}`}
-                  aria-pressed={active}
-                  onClick={() => toggleTypeId(type.id)}
-                >
-                  {type.name}
-                </button>
-              );
-            })}
+            <button type="submit" className={styles.addButton} disabled={!input.trim()}><Icon name="plus" size={18} /><span>{t("pantryAdd")}</span></button>
+          </form>
+
+          <div className={styles.pantryListHeader}>
+            <div><h3>{t("pantryYourIngredients")}</h3><span>{t("pantryIngredientsCount", { count: ingredients.length })}</span></div>
+            {ingredients.length ? <button type="button" onClick={() => { setSearchState("loading"); setIngredients([]); }}>{t("pantryClear")}</button> : null}
           </div>
-        </div>
-        <button className={styles.button} disabled={isSearching}>
-          <Icon name="search" size={18} />
-          {isSearching ? t("loading") : t("searchButton")}
-        </button>
-      </form>
+          {ingredients.length ? <div className={styles.chips}>
+            {ingredients.map((name) => <button type="button" key={name} onClick={() => removeIngredient(name)} aria-label={t("pantryRemove", { name })}>
+              {name}<Icon name="close" size={14} />
+            </button>)}
+          </div> : <p className={styles.pantryEmpty}>{t("pantryEmpty")}</p>}
+          <div className={styles.tip}><span><Icon name="sparkles" size={20} /></span><div><strong>{t("pantryTipTitle")}</strong><p>{t("pantryTip")}</p></div></div>
+        </aside>
 
-      {isSearching ? <PageSpinner label={t("loadingRecipes")} /> : null}
-
-      <section className={`${styles.grid} ${warm.grid}`}>
-        {recipes.map((recipe) => {
-          const imageUrl = recipe.media?.find((item) => item.type === "image" && item.url)?.url;
-          return (
-          <article className={`${styles.card} ${styles.recipeCard} ${warm.recipeCard}`} key={recipe.id}>
-            <Link href={`/recipes/${recipe.id}`} className={warm.recipeLink}>
-              <div className={warm.imageFrame} aria-hidden="true">
-                <Icon name="chefHat" size={48} />
-                {imageUrl ? (
-                  <img
-                    key={imageUrl}
-                    src={imageUrl}
-                    alt=""
-                    className={warm.recipeImage}
-                    onError={(event) => { event.currentTarget.hidden = true; }}
-                  />
-                ) : null}
-              </div>
-              <div className={warm.recipeBody}>
-              <h2>{recipe.title}</h2>
-              <p>{recipe.shortDescription}</p>
-              <RecipeTypeBadges types={recipe.types} maxVisible={3} />
-              <div className={styles.meta}>
-                <span>{t("matches", { count: recipe.matchedGroceries ?? 0 })}</span>
-                {recipe.preparationTime ? <span>{recipe.preparationTime}</span> : null}
-              </div>
-              <div className={styles.cardRating}>
-                <StarRating averageRating={recipe.averageRating} ratingsCount={recipe.ratingsCount} />
-              </div>
-              </div>
-            </Link>
-            <div className={styles.cardFooter}>
-              <Link href={`/profile/${recipe.author.id}`} className={styles.authorLink}>
-                <span className={styles.avatar}>
-                  {`${recipe.author.username}`.slice(0, 1).toUpperCase()}
-                </span>
-                <span>@{recipe.author.username}</span>
-              </Link>
-              <div className={styles.cardActions}>
-                <button
-                  type="button"
-                  className={`${styles.saveBtn} ${savedIds.includes(recipe.id) ? styles.saveBtnActive : ""}`}
-                  aria-pressed={savedIds.includes(recipe.id)}
-                  disabled={savingId === recipe.id}
-                  onClick={() => handleSave(recipe.id)}
-                >
-                  {savingId === recipe.id
-                    ? "..."
-                    : savedIds.includes(recipe.id)
-                      ? t("saved")
-                      : t("save")}
-                </button>
-              </div>
-            </div>
-            {collections.length > 0 ? (
-              <div className={styles.collectionPickerRow}>
-                <div className={styles.collectionPicker}>
-                  <button
-                    type="button"
-                    className={styles.collectionPickerTrigger}
-                    onClick={() =>
-                      setOpenCollectionPickerRecipeId((current) => (current === recipe.id ? null : recipe.id))
-                    }
-                  >
-                    <span>{getSelectedCollectionName(recipe.id)}</span>
-                    <Icon name="chevronDown" size={16} />
-                  </button>
-                  {openCollectionPickerRecipeId === recipe.id ? (
-                    <div className={styles.collectionPickerMenu}>
-                      {collections.map((collection) => (
-                        <button
-                          key={collection.id}
-                          type="button"
-                          className={`${styles.collectionPickerItem} ${
-                            selectedCollectionByRecipe[recipe.id] === collection.id
-                              ? styles.collectionPickerItemActive
-                              : ""
-                          }`}
-                          onClick={() => {
-                            setSelectedCollectionByRecipe((current) => ({
-                              ...current,
-                              [recipe.id]: collection.id,
-                            }));
-                            setOpenCollectionPickerRecipeId(null);
-                          }}
-                        >
-                          {collection.name}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
+        <section className={styles.results} aria-label={t("pantryResults")}>
+          <div className={styles.resultsHeader}>
+            <div><div className={styles.sectionLabel}><span>02</span> {t("findTitle")}</div>
+              <h2>{t("pantryResults")}</h2><p>{t("pantryResultsHint")}</p></div>
+            {hasCriteria && searchState === "ready" ? <span className={styles.resultCount}>{t("pantryResultsCount", { count: recipes.length })}</span> : null}
+          </div>
+          <div className={styles.filters} aria-label={t("recipeTypesLabel")}>
+            <button type="button" className={!selectedTypes.length ? styles.filterActive : ""} aria-pressed={!selectedTypes.length}
+              onClick={() => { if (selectedTypes.length) { setSearchState("loading"); setSelectedTypes([]); } }}>{t("pantryAllTypes")}</button>
+            {types.map((type) => <button type="button" key={type.id} aria-pressed={selectedTypes.includes(type.id)}
+              className={selectedTypes.includes(type.id) ? styles.filterActive : ""}
+              onClick={() => { setSearchState("loading"); setSelectedTypes((current) => current.includes(type.id) ? current.filter((id) => id !== type.id) : [...current, type.id]); }}>
+              {type.name}
+            </button>)}
+          </div>
+          {!hasCriteria ? <div className={styles.emptyState}><span><Icon name="chefHat" size={42} /></span><h3>{t("pantryStart")}</h3><p>{t("pantryStartHint")}</p></div> :
+            searchState === "loading" ? <PageSpinner label={t("loadingRecipes")} /> :
+            searchState === "ready" && !recipes.length ? <div className={styles.emptyState}><span><Icon name="search" size={36} /></span><h3>{t("pantryNoResults")}</h3><p>{t("pantryNoResultsHint")}</p></div> : null}
+          {hasCriteria && searchState === "ready" && recipes.length > 0 ? <div className={styles.grid}>
+            {recipes.map((recipe) => {
+              const image = recipe.media?.find((item) => item.type === "image" && item.url)?.url;
+              return <article className={styles.recipe} key={recipe.id}>
+                <Link href={`/recipes/${recipe.id}`} className={styles.recipeLink}>
+                  <div className={styles.recipeImage}><Icon name="chefHat" size={40} />{image ? <img src={image} alt="" onError={(event) => { event.currentTarget.hidden = true; }} /> : null}
+                    {ingredients.length > 0 ? <span className={styles.matchBadge}><Icon name="checkCircle" size={14} /> {t("matches", { count: recipe.matchedGroceries ?? 0 })}</span> : null}
+                  </div>
+                  <div className={styles.recipeBody}><RecipeTypeBadges types={recipe.types} maxVisible={2} /><h3>{recipe.title}</h3><p>{recipe.shortDescription}</p>
+                    <div className={styles.recipeMeta}><StarRating averageRating={recipe.averageRating} ratingsCount={recipe.ratingsCount} />
+                      {recipe.preparationTime ? <span><Icon name="clock" size={15} /> {recipe.preparationTime}</span> : null}</div>
+                  </div>
+                </Link>
+                <div className={styles.cardFooter}><Link href={`/profile/${recipe.author.id}`}>@{recipe.author.username}</Link>
+                  {isLoggedIn ? <button type="button" aria-pressed={savedIds.includes(recipe.id)} disabled={savingId === recipe.id} onClick={() => void handleSave(recipe.id)}>
+                    <Icon name="bookmark" size={16} /> {savingId === recipe.id ? "..." : t(savedIds.includes(recipe.id) ? "saved" : "save")}
+                  </button> : null}
                 </div>
-                <button
-                  type="button"
-                  className={styles.collectionAddButton}
-                  onClick={() => {
-                    setOpenCollectionPickerRecipeId(null);
-                    void handleAddToCollection(recipe.id);
-                  }}
-                  disabled={!selectedCollectionByRecipe[recipe.id] || busyCollectionRecipeId === recipe.id}
-                >
-                  {busyCollectionRecipeId === recipe.id ? t("saving") : t("addToCollection")}
-                </button>
-              </div>
-            ) : null}
-          </article>
-          );
-        })}
-      </section>
+                {collections.length ? <div className={styles.collectionRow}><select aria-label={t("chooseCollection")} value={selectedCollection[recipe.id] ?? ""}
+                  onChange={(event) => setSelectedCollection((current) => ({ ...current, [recipe.id]: event.target.value }))}>
+                  <option value="">{t("chooseCollection")}</option>{collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
+                </select><button type="button" disabled={!selectedCollection[recipe.id] || busyCollection === recipe.id} onClick={() => void handleCollection(recipe.id)}>
+                  {busyCollection === recipe.id ? t("saving") : t("addToCollection")}
+                </button></div> : null}
+              </article>;
+            })}
+          </div> : null}
+        </section>
+      </div>
     </main>
   );
 }

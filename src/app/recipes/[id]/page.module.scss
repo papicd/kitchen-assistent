@@ -4,6 +4,15 @@
   padding-top: 0;
 }
 
+.guestPrompt {
+  margin: 14px 0;
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.5;
+
+  a { color: var(--primary); font-weight: 700; }
+}
+
 .recipeCard {
   min-width: 0;
 }

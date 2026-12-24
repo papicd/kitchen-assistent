@@ -109,13 +109,13 @@ export default function RecipeDetailsPage() {
   const [commentLoading, setCommentLoading] = useState(false);
 
   useEffect(() => {
-    if (!isLoggedIn || !token) {
-      return;
-    }
-
+    let active = true;
     getRecipe(params.id, token)
-      .then(setRecipe)
+      .then((result) => {
+        if (active) { setRecipe(result); setError(""); }
+      })
       .catch((detailsError) => {
+        if (!active) return;
         setError(
           detailsError instanceof Error
             ? detailsError.message
@@ -123,7 +123,8 @@ export default function RecipeDetailsPage() {
         );
         showApiError(detailsError, t("cannotLoadRecipe"));
       });
-  }, [isLoggedIn, params.id, showApiError, token, t]);
+    return () => { active = false; };
+  }, [params.id, showApiError, token, t]);
 
   useEffect(() => {
     if (!token || !isLoggedIn) {
@@ -249,22 +250,6 @@ export default function RecipeDetailsPage() {
     }
   }
 
-  if (!isLoggedIn) {
-    return (
-      <main className={pageStyles.page}>
-        <section className={pageStyles.card}>
-          <h1>{t('recipeDetailsNotAvailable')}</h1>
-          <p className={pageStyles.muted}>
-            {t('loginToSeeDetails')}
-          </p>
-          <div className={pageStyles.actions}>
-            <Link href="/login">{t('login')}</Link>
-          </div>
-        </section>
-      </main>
-    );
-  }
-
   const canDelete =
     recipe && user && (user.isAdmin || recipe.createdBy === user.id);
   const canRate = recipe && user && recipe.createdBy !== user.id;
@@ -312,9 +297,9 @@ export default function RecipeDetailsPage() {
               <div className={styles.titleRow}>
                 <h1 className={styles.title}>{recipe.title}</h1>
                 <div className={styles.actions}>
-                  <button className={styles.saveBtn} type="button" onClick={handleSaveToggle} disabled={saving || addingToCollection} aria-pressed={isSaved}>
+                  {isLoggedIn ? <button className={styles.saveBtn} type="button" onClick={handleSaveToggle} disabled={saving || addingToCollection} aria-pressed={isSaved}>
                     {saving ? "..." : isSaved ? t('saved') : t('save')}
-                  </button>
+                  </button> : null}
                   {collections.length > 0 ? (
                     <div className={styles.collectionPickerRow}>
                       <div className={styles.collectionPicker}>
@@ -372,7 +357,8 @@ export default function RecipeDetailsPage() {
                 </div>
               </div>
               <RecipeTypeBadges types={recipe.types} />
-              {recipe.description ? <p className={styles.lead}>{recipe.description}</p> : null}
+              {recipe.shortDescription ? <p className={styles.lead}>{recipe.shortDescription}</p> : null}
+              {recipe.description && recipe.description !== recipe.shortDescription ? <p className={styles.lead}>{recipe.description}</p> : null}
               <div className={styles.metaGrid}>
                 {recipe.preparationTime ? (
                   <article className={styles.metaCard}>
@@ -410,9 +396,12 @@ export default function RecipeDetailsPage() {
                         : recipe.currentUserRating
                           ? t('yourRating', { rating: recipe.currentUserRating })
                           : t('ratingHelper')
-                      : t('authorCannotRate')
+                      : isLoggedIn ? t('authorCannotRate') : undefined
                   }
                 />
+                {!isLoggedIn ? <p className={styles.guestPrompt}>
+                  {t("loginToRate")} <Link href="/login">{t("login")}</Link> · <Link href="/signup">{t("register")}</Link>
+                </p> : null}
               </div>
             </header>
 
@@ -541,7 +530,7 @@ export default function RecipeDetailsPage() {
                   </span>
                 </div>
 
-                <form className={styles.commentForm} onSubmit={handleCommentSubmit}>
+                {isLoggedIn ? <form className={styles.commentForm} onSubmit={handleCommentSubmit}>
                   <label htmlFor="comment" className={styles.commentLabel}>
                     {t("addComment")}
                   </label>
@@ -566,7 +555,9 @@ export default function RecipeDetailsPage() {
                       {commentLoading ? t("saving") : t("publishComment")}
                     </button>
                   </div>
-                </form>
+                </form> : <p className={styles.guestPrompt}>
+                  {t("loginToComment")} <Link href="/login">{t("login")}</Link> · <Link href="/signup">{t("register")}</Link>
+                </p>}
 
                 <div className={styles.commentList}>
                   {recipe.comments.length === 0 ? (

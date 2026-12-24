@@ -7,6 +7,7 @@ import {
   ChatConversationResponse,
   ChatConversationsResponse,
   ChatMessage,
+  Ingredient,
   NotificationsResponse,
   PaginatedAdminUsers,
   PaginatedAuditLog,
@@ -110,6 +111,11 @@ export function getRecipes() {
   return request<RecipeListItem[]>("/recipes");
 }
 
+export function searchIngredients(query: string): Promise<Ingredient[]> {
+  const params = new URLSearchParams({ q: query });
+  return request<Ingredient[]>(`/ingredients?${params.toString()}`);
+}
+
 export function getRecipesPage(filters: RecipeBrowseFilters = {}) {
   const params = new URLSearchParams();
 
@@ -153,16 +159,20 @@ export function getRecipesPage(filters: RecipeBrowseFilters = {}) {
   return request<RecipeBrowseResponse>(`/recipes/browse${query ? `?${query}` : ""}`);
 }
 
-export function getRecipe(id: string, token: string) {
+export function getRecipe(id: string, token?: string | null) {
   return request<RecipeDetails>(`/recipes/${id}`, { token });
 }
 
-export function searchRecipes(query: string, token: string, typeIds: string[] = []) {
+export function searchRecipes(query: string, token?: string | null, typeIds: string[] = [], ingredients: string[] = []) {
   const params = new URLSearchParams();
   params.set("q", query);
 
   if (typeIds.length > 0) {
     params.set("typeIds", typeIds.join(","));
+  }
+
+  for (const ingredient of ingredients) {
+    params.append("ingredient", ingredient);
   }
 
   return request<RecipeListItem[]>(`/recipes/search?${params.toString()}`, { token });

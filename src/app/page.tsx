@@ -64,7 +64,7 @@ export default function Home() {
 
   const features: HomeFeature[] = [
     {
-      href: isLoggedIn ? "/find" : "/login",
+      href: "/find",
       icon: "search",
       title: t("ingredientsTitle"),
       description: t("ingredientsDescription"),
@@ -124,8 +124,8 @@ export default function Home() {
               {featured.preparationTime ? <span><Icon name="clock" size={15} /> {featured.preparationTime}</span> : null}
             </div>
           ) : <p>{featuredError ? t("recipesUnavailable") : t("homeHeroDescription")}</p>}
-          <Link href={featured && isLoggedIn ? `/recipes/${featured.id}` : "/recipes"} className={dashboard.featuredLink}>
-            {featured && isLoggedIn ? t("dashboardViewRecipe") : t("homeFeature1")}
+          <Link href={featured ? `/recipes/${featured.id}` : "/recipes"} className={dashboard.featuredLink}>
+            {featured ? t("dashboardViewRecipe") : t("homeFeature1")}
             <Icon name="arrowRight" size={16} />
           </Link>
         </div>
