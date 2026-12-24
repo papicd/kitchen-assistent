@@ -13,7 +13,7 @@ import { ErrorDialog } from "../components/ErrorDialog";
 import { Toast } from "../components/Toast";
 import en from "../translations/en.json";
 import sr from "../translations/sr.json";
-import { ApiError } from "./api";
+import { ApiError, getCurrentUser } from "./api";
 import { AuthResponse, User } from "./types";
 
 type ToastState = {
@@ -171,6 +171,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     window.addEventListener("auth:expired", handleExpired);
     return () => window.removeEventListener("auth:expired", handleExpired);
   }, [logoutOnExpiry]);
+
+  useEffect(() => {
+    if (!token) return;
+    let active = true;
+    getCurrentUser(token).then(({ user: current }) => {
+      if (!active) return;
+      setUser(current);
+      localStorage.setItem("authUser", JSON.stringify(current));
+    }).catch((error) => {
+      if (active && error instanceof ApiError && error.status !== 401) showApiError(error);
+    });
+    return () => { active = false; };
+  }, [token, showApiError]);
 
   useEffect(() => {
     if (!toast) {

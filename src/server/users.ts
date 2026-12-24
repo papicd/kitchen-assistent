@@ -4,10 +4,11 @@ import { Types } from 'mongoose';
 import { AuditLog, Notification, Recipe, User } from './models';
 import { getJwtSecret, HttpError } from './http';
 import { buildAccentInsensitivePattern } from './search-normalization';
+import { isReservedEmail, isSuperAdmin } from './super-admin';
 
-type Auth = { id: string; isAdmin: boolean };
+type Auth = { id: string; isAdmin: boolean; isSuperAdmin?: boolean };
 type Body = Record<string, unknown>;
-type PublicUser = { _id: unknown; firstName: string; lastName: string; username: string; email: string; isAdmin?: boolean; isRecommended?: boolean; avatarUrl?: string | null };
+type PublicUser = { _id: unknown; firstName: string; lastName: string; username: string; email: string; isAdmin?: boolean; isSuperAdmin?: boolean; isRecommended?: boolean; avatarUrl?: string | null };
 type Collection = { _id: unknown; name: string; recipeIds: Types.ObjectId[] };
 
 function oid(id: string) {
@@ -15,7 +16,7 @@ function oid(id: string) {
   return new Types.ObjectId(id);
 }
 function publicUser(user: PublicUser) {
-  return { id: String(user._id), firstName: user.firstName, lastName: user.lastName, username: user.username, email: user.email, isAdmin: user.isAdmin ?? false, isRecommended: user.isRecommended ?? false, avatarUrl: user.avatarUrl ?? null };
+  return { id: String(user._id), firstName: user.firstName, lastName: user.lastName, username: user.username, email: user.email, isAdmin: user.isAdmin === true || isSuperAdmin(user), isSuperAdmin: isSuperAdmin(user), isRecommended: user.isRecommended ?? false, avatarUrl: user.avatarUrl ?? null };
 }
 function collectionOutput(c: Collection) {
   return { id: String(c._id), name: c.name, recipeIds: (c.recipeIds ?? []).map(String) };
@@ -88,6 +89,9 @@ async function updateProfile(userId: string, body: Body) {
   if (username === '') throw new HttpError(400, 'Korisnicko ime je obavezno');
   if (email === '') throw new HttpError(400, 'Email je obavezan');
   if (email && !/^\S+@\S+\.\S+$/.test(email)) throw new HttpError(400, 'Email nije ispravan');
+  if (email && email !== user.email.trim().toLowerCase() && (isReservedEmail(email) || isReservedEmail(user.email) || user.isSuperAdmin === true)) {
+    throw new HttpError(403, 'Email je rezervisan');
+  }
   let avatar: string | null | undefined;
   if (body.avatarUrl !== undefined) {
     const raw = typeof body.avatarUrl === 'string' ? body.avatarUrl.trim() : '';
@@ -119,7 +123,7 @@ async function updateProfile(userId: string, body: Body) {
     throw error;
   }
   const result = publicUser(user);
-  const token = jwt.sign({ sub: result.id, firstName: result.firstName, lastName: result.lastName, username: result.username, email: result.email, isAdmin: result.isAdmin, isRecommended: result.isRecommended, avatarUrl: result.avatarUrl }, secret, { expiresIn: '1d', algorithm: 'HS256' });
+  const token = jwt.sign({ sub: result.id, firstName: result.firstName, lastName: result.lastName, username: result.username, email: result.email, isAdmin: result.isAdmin, isSuperAdmin: result.isSuperAdmin, isRecommended: result.isRecommended, avatarUrl: result.avatarUrl }, secret, { expiresIn: '1d', algorithm: 'HS256' });
   return { token, user: result };
 }
 async function collections(method: string, path: string[], body: Body, userId: string) {
@@ -215,14 +219,53 @@ async function auditLogs(query: URLSearchParams) {
   const items = await AuditLog.find().sort({ createdAt: -1 }).skip((page - 1) * limit).limit(limit).lean();
   return { items: items.map(entry => ({ id: String(entry._id), adminId: entry.adminId, adminUsername: entry.adminUsername, action: entry.action, targetId: entry.targetId ?? null, targetName: entry.targetName ?? null, createdAt: entry.createdAt })), total, page, limit, totalPages };
 }
+async function adminComments(query: URLSearchParams) {
+  const limit = pageParam(query, 'limit', 20, 100);
+  const page = pageParam(query, 'page', 1);
+  if (!Number.isSafeInteger((page - 1) * limit)) throw new HttpError(400, 'Neispravna stranica ili limit');
+  const [result] = await Recipe.aggregate<{
+    items: { _id: Types.ObjectId; title: string; commentIndex: number; comments: { _id?: Types.ObjectId; userId?: Types.ObjectId; text?: string }; date: Date; author?: PublicUser[] }[];
+    count: { total: number }[];
+  }>([
+    { $unwind: { path: '$comments', includeArrayIndex: 'commentIndex' } },
+    { $set: { date: { $convert: { input: { $ifNull: ['$comments.createdAt', '$createdAt'] }, to: 'date', onError: new Date(0), onNull: new Date(0) } } } },
+    { $sort: { date: -1, _id: -1, commentIndex: -1 } },
+    { $facet: {
+      count: [{ $count: 'total' }],
+      items: [
+        { $skip: (page - 1) * limit },
+        { $limit: limit },
+        { $set: { authorId: { $convert: { input: '$comments.userId', to: 'objectId', onError: null, onNull: null } } } },
+        { $lookup: { from: User.collection.name, localField: 'authorId', foreignField: '_id', as: 'author' } },
+        { $project: { title: 1, comments: 1, commentIndex: 1, date: 1, author: 1 } },
+      ],
+    } },
+  ]);
+  const total = result?.count[0]?.total ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / limit));
+  return {
+    items: (result?.items ?? []).map(item => ({
+      id: item.comments._id ? String(item.comments._id) : `${item._id}:${item.commentIndex}`,
+      text: item.comments.text ?? '',
+      createdAt: item.date.toISOString(),
+      author: item.author?.[0] ? publicUser(item.author[0]) : { id: item.comments.userId ? String(item.comments.userId) : '', firstName: 'Nepoznat', lastName: '', username: 'korisnik', email: '', isAdmin: false, isSuperAdmin: false, isRecommended: false, avatarUrl: null },
+      recipe: { id: String(item._id), title: item.title },
+    })),
+    total, page, limit, totalPages, hasMore: page < totalPages,
+  };
+}
 async function changeRole(id: string, kind: 'admin' | 'recommendation', body: Body, actor: Auth) {
   const targetId = oid(id);
   if (String(targetId) === actor.id) throw new HttpError(403, kind === 'admin' ? 'Admin ne moze menjati sopstveni admin status' : 'Admin ne moze preporuciti sopstveni nalog');
   const key = kind === 'admin' ? 'isAdmin' : 'isRecommended';
   if (typeof body[key] !== 'boolean') throw new HttpError(400, 'Neispravna vrednost');
   const value = body[key] as boolean;
-  const [user, admin] = await Promise.all([User.findByIdAndUpdate(targetId, { $set: { [key]: value } }, { returnDocument: 'after' }), User.findById(actor.id).select('username').lean()]);
-  if (!user) throw new HttpError(404, 'Korisnik nije pronadjen');
+  const filter = kind === 'admin' && !value ? { _id: targetId, isSuperAdmin: { $ne: true } } : { _id: targetId };
+  const [user, admin] = await Promise.all([User.findOneAndUpdate(filter, { $set: { [key]: value } }, { returnDocument: 'after' }), User.findById(actor.id).select('username').lean()]);
+  if (!user) {
+    if (kind === 'admin' && !value && await User.exists({ _id: targetId })) throw new HttpError(403, 'Super admin se ne moze ukloniti');
+    throw new HttpError(404, 'Korisnik nije pronadjen');
+  }
   if (kind === 'recommendation') await Recipe.updateMany({ createdBy: user._id }, { $set: { postedByRecommendedUser: value } });
   try {
     await AuditLog.create({ adminId: actor.id, adminUsername: admin?.username ?? '', action: kind === 'admin' ? (value ? 'set_admin' : 'remove_admin') : (value ? 'set_recommended' : 'remove_recommended'), targetId: String(user._id), targetName: `@${user.username}` });
@@ -238,6 +281,10 @@ export async function executeUsers(method: string, path: string[], query: URLSea
   if (method === 'GET' && path.length === 0) { requireAdmin(auth); return listUsers(query); }
   if (path[0] === 'admin' && path.length === 2 && method === 'GET') {
     requireAdmin(auth);
+    if (path[1] === 'comments') {
+      if (!auth.isSuperAdmin) throw new HttpError(403, 'Samo super admin ima pristup ovoj akciji');
+      return adminComments(query);
+    }
     if (path[1] === 'stats') return adminStats();
     if (path[1] === 'audit-log') return auditLogs(query);
   }

@@ -11,12 +11,14 @@ import {
   NotificationsResponse,
   PaginatedAdminUsers,
   PaginatedAuditLog,
+  PaginatedAdminComments,
   RecipeCollection,
   RecipeBrowseFilters,
   RecipeBrowseResponse,
   RecipeDetails,
   RecipeListItem,
   RecipeType,
+  User,
 } from "./types";
 
 export class AuthError extends Error {
@@ -83,6 +85,10 @@ async function request<T>(path: string, options: RequestOptions = {}) {
 
 export function login(email: string, password: string) {
   return request<AuthResponse>("/auth/login", { body: { email, password } });
+}
+
+export function getCurrentUser(token: string) {
+  return request<{ user: User }>('/auth/me', { token });
 }
 
 export function signup(body: {
@@ -465,6 +471,14 @@ export function deleteRecipeType(id: string, token: string) {
 
 export function getAdminStats(token: string) {
   return request<AdminStats>('/users/admin/stats', { token });
+}
+
+export function getAdminComments(token: string, filters: { page?: number; limit?: number } = {}) {
+  const params = new URLSearchParams();
+  if (typeof filters.page === 'number') params.set('page', String(filters.page));
+  if (typeof filters.limit === 'number') params.set('limit', String(filters.limit));
+  const query = params.toString();
+  return request<PaginatedAdminComments>(`/users/admin/comments${query ? `?${query}` : ''}`, { token });
 }
 
 export function getAuditLog(

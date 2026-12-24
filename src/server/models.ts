@@ -17,6 +17,7 @@ const userSchema = new Schema({
   passwordResetTokenHash: { type: String, default: null },
   passwordResetExpiresAt: { type: Date, default: null },
   isAdmin: { type: Boolean, default: false },
+  isSuperAdmin: { type: Boolean, default: false, immutable: true },
   isRecommended: { type: Boolean, default: false },
   savedRecipes: { type: [{ type: objectId, ref: 'Recipe' }], default: [] },
   following: { type: [{ type: objectId, ref: 'User' }], default: [] },

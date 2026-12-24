@@ -1,4 +1,4 @@
-import { ApiError, AuthError, getRecipe, getRecipeTypes, getRecipesPage, searchIngredients, searchRecipes } from './api';
+import { ApiError, AuthError, getAdminComments, getRecipe, getRecipeTypes, getRecipesPage, searchIngredients, searchRecipes } from './api';
 
 describe('api module', () => {
   beforeEach(() => {
@@ -11,6 +11,15 @@ describe('api module', () => {
     expect(err.message).toBe('Oops');
     expect(err.status).toBe(500);
     expect(err.name).toBe('ApiError');
+  });
+
+  it('requests the paginated admin comments feed with authentication', async () => {
+    const fetchMock = global.fetch as unknown as jest.Mock;
+    const response = { items: [], total: 0, page: 2, limit: 10, totalPages: 1, hasMore: false };
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => response });
+    expect(await getAdminComments('token', { page: 2, limit: 10 })).toEqual(response);
+    expect(fetchMock.mock.calls[0][0]).toBe('/api/users/admin/comments?page=2&limit=10');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${'token'}`);
   });
 
   it('constructs AuthError with default message', () => {

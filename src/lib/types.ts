@@ -5,6 +5,7 @@ export type User = {
   username: string;
   email: string;
   isAdmin: boolean;
+  isSuperAdmin?: boolean;
   isRecommended: boolean;
   avatarUrl?: string | null;
 };
@@ -214,6 +215,23 @@ export type PaginatedAuditLog = {
   page: number;
   limit: number;
   totalPages: number;
+};
+
+export type AdminComment = {
+  id: string;
+  text: string;
+  createdAt: string;
+  author: User;
+  recipe: { id: string; title: string };
+};
+
+export type PaginatedAdminComments = {
+  items: AdminComment[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+  hasMore: boolean;
 };
 
 export type AdminStats = {

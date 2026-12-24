@@ -5,6 +5,7 @@ import nodemailer from 'nodemailer';
 import { connectDB } from './db';
 import { getAuth, getJwtSecret, handleRequest, HttpError } from './http';
 import { User } from './models';
+import { isReservedEmail, isSuperAdmin } from './super-admin';
 
 type PublicUserInput = {
   _id: unknown;
@@ -13,6 +14,7 @@ type PublicUserInput = {
   username: string;
   email: string;
   isAdmin?: boolean;
+  isSuperAdmin?: boolean;
   isRecommended?: boolean;
   avatarUrl?: string | null;
 };
@@ -24,7 +26,8 @@ function publicUser(user: PublicUserInput) {
     lastName: user.lastName,
     username: user.username,
     email: user.email,
-    isAdmin: user.isAdmin ?? false,
+    isAdmin: user.isAdmin === true || isSuperAdmin(user),
+    isSuperAdmin: isSuperAdmin(user),
     isRecommended: user.isRecommended ?? false,
     avatarUrl: user.avatarUrl ?? null,
   };
@@ -39,6 +42,7 @@ function authResponse(user: PublicUserInput) {
     username: result.username,
     email: result.email,
     isAdmin: result.isAdmin,
+    isSuperAdmin: result.isSuperAdmin,
     isRecommended: result.isRecommended,
     avatarUrl: result.avatarUrl,
   }, getJwtSecret(), { expiresIn: '1d', algorithm: 'HS256' });
@@ -107,6 +111,7 @@ async function register(request: Request): Promise<Response> {
   if (!firstName || !lastName || !username || !email || !password) {
     throw new HttpError(400, 'Missing required fields');
   }
+  if (isReservedEmail(email)) throw new HttpError(403, 'Email je rezervisan');
   getJwtSecret();
   await connectDB();
   if (await User.exists({ $or: [{ email }, { username }] })) {
@@ -117,6 +122,7 @@ async function register(request: Request): Promise<Response> {
       firstName, lastName, username, email,
       password: await bcrypt.hash(password, 10),
       isAdmin: false,
+      isSuperAdmin: false,
       isRecommended: false,
     });
     return Response.json(authResponse(user), { status: 201 });

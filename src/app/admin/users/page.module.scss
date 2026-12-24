@@ -53,6 +53,29 @@
   margin-top: 24px;
 }
 
+.commentCard {
+  display: grid;
+  gap: 8px;
+  padding: 18px 20px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  overflow-wrap: anywhere;
+
+  p { margin: 0; line-height: 1.55; }
+  a { color: var(--primary); font-weight: 700; text-decoration: none; }
+  a:hover { text-decoration: underline; }
+}
+
+.commentMeta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 20px;
+  color: var(--muted);
+  font-size: 13px;
+}
+
 /* ---------------------------------------------------------------------------
  * Buttons
  * ------------------------------------------------------------------------- */

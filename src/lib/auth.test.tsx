@@ -1,14 +1,22 @@
 import type { ReactNode } from 'react';
 import { act, fireEvent, render, screen } from '@testing-library/react';
+import { waitFor } from '@testing-library/dom';
 import { AuthProvider, useAuth } from './auth';
+import * as api from './api';
+
+jest.mock('./api', () => ({
+  ...jest.requireActual('./api'),
+  getCurrentUser: jest.fn(),
+}));
 
 function TestConsumer() {
-  const { isLoggedIn, saveAuth, logout, language, setLanguage } = useAuth();
+  const { isLoggedIn, saveAuth, logout, language, setLanguage, user } = useAuth();
 
   return (
     <div>
       <span data-testid="isLoggedIn">{String(isLoggedIn)}</span>
       <span data-testid="language">{language}</span>
+      <span data-testid="superAdmin">{String(Boolean(user?.isSuperAdmin))}</span>
       <button
         type="button"
         onClick={() =>
@@ -47,6 +55,7 @@ describe('AuthProvider + useAuth', () => {
   beforeEach(() => {
     localStorage.clear();
     jest.clearAllMocks();
+    jest.mocked(api.getCurrentUser).mockImplementation(() => new Promise(() => {}));
   });
 
   it('throws if useAuth is used outside provider', () => {
@@ -118,7 +127,17 @@ describe('AuthProvider + useAuth', () => {
 
     expect(screen.getByTestId('isLoggedIn').textContent).toContain('false');
   });
+
+  it('refreshes current permissions for an existing session', async () => {
+    const updatedUser = {
+      id: '1', firstName: 'Ana', lastName: 'Admin', username: 'ana',
+      email: 'ana@example.com', isAdmin: true, isSuperAdmin: true, isRecommended: false,
+    };
+    jest.mocked(api.getCurrentUser).mockResolvedValue({ user: updatedUser });
+    localStorage.setItem('authToken', createJwt(Math.floor(Date.now() / 1000) + 3600));
+    localStorage.setItem('authUser', JSON.stringify({ ...updatedUser, isSuperAdmin: false }));
+    renderWithProvider(<TestConsumer />);
+    await waitFor(() => expect(screen.getByTestId('superAdmin').textContent).toBe('true'));
+    expect(JSON.parse(localStorage.getItem('authUser') ?? '{}').isSuperAdmin).toBe(true);
+  });
 });
-
-
-

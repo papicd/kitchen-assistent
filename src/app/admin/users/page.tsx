@@ -8,6 +8,7 @@ import {
   createRecipeType,
   deleteRecipeType,
   getAdminStats,
+  getAdminComments,
   getAuditLog,
   getRecipeTypes,
   getUsers,
@@ -17,7 +18,7 @@ import {
 } from "../../../lib/api";
 import { useAuth } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/useTranslation";
-import { AdminStats, AdminUser, AuditLogEntry, RecipeType } from "../../../lib/types";
+import { AdminComment, AdminStats, AdminUser, AuditLogEntry, RecipeType } from "../../../lib/types";
 import pageStyles from "../../page.module.scss";
 import styles from "./page.module.scss";
 
@@ -25,7 +26,7 @@ const USERS_PAGE_SIZE = 10;
 const AUDIT_PAGE_SIZE = 20;
 const AUDIT_PREVIEW_LIMIT = 5;
 
-type AdminTab = "stats" | "users" | "types" | "audit";
+type AdminTab = "stats" | "users" | "types" | "audit" | "comments";
 
 type AdminConfirm = {
   user: AdminUser;
@@ -84,6 +85,11 @@ export default function AdminUsersPage() {
   const [auditPreview, setAuditPreview] = useState<AuditLogEntry[]>([]);
   const [loadingAuditPreview, setLoadingAuditPreview] = useState(false);
   const [auditPreviewError, setAuditPreviewError] = useState("");
+  const [comments, setComments] = useState<AdminComment[]>([]);
+  const [commentsPage, setCommentsPage] = useState(1);
+  const [commentsTotalPages, setCommentsTotalPages] = useState(1);
+  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsError, setCommentsError] = useState("");
 
   // ── Load users ─────────────────────────────────────────────────
   useEffect(() => {
@@ -121,6 +127,22 @@ export default function AdminUsersPage() {
       })
       .finally(() => setLoadingTypes(false));
   }, [activeTab, showApiError, token, user?.isAdmin, t]);
+
+  useEffect(() => {
+    if (!token || !user?.isSuperAdmin || activeTab !== "comments") return;
+    let active = true;
+    setCommentsLoading(true);
+    setCommentsError("");
+    getAdminComments(token, { page: commentsPage, limit: 20 })
+      .then((response) => {
+        if (active) { setComments(response.items); setCommentsTotalPages(response.totalPages); }
+      })
+      .catch((error) => {
+        if (active) { setCommentsError(t("adminCommentsError")); showApiError(error, t("adminCommentsError")); }
+      })
+      .finally(() => { if (active) setCommentsLoading(false); });
+    return () => { active = false; };
+  }, [activeTab, commentsPage, showApiError, t, token, user?.isSuperAdmin]);
 
   // ── Load stats ─────────────────────────────────────────────────
   useEffect(() => {
@@ -392,7 +414,7 @@ export default function AdminUsersPage() {
       <section className={pageStyles.card}>
         {/* ── Tabs ──────────────────────────────────────────────── */}
         <div className={styles.tabs}>
-          {(["stats", "users", "types", "audit"] as AdminTab[]).map((tab) => (
+          {(["stats", "users", "types", "audit", ...(user.isSuperAdmin ? ["comments" as const] : [])] as AdminTab[]).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -403,6 +425,7 @@ export default function AdminUsersPage() {
               {tab === "users" ? t("adminUsersTab") : null}
               {tab === "types" ? t("adminRecipeTypesTab") : null}
               {tab === "audit" ? t("adminAuditTab") : null}
+              {tab === "comments" ? t("adminCommentsTab") : null}
             </button>
           ))}
         </div>
@@ -524,7 +547,7 @@ export default function AdminUsersPage() {
                           @{entry.username} · {entry.email}
                         </p>
                         <div className={styles.meta}>
-                          {entry.isAdmin ? <span className={styles.badge}>{t("admin")}</span> : null}
+                          {entry.isSuperAdmin ? <span className={styles.badge}>{t("superAdmin")}</span> : entry.isAdmin ? <span className={styles.badge}>{t("admin")}</span> : null}
                           {entry.isRecommended ? (
                             <span className={`${styles.badge} ${styles.recommended}`}>{t("recommendedAuthor")}</span>
                           ) : null}
@@ -552,7 +575,8 @@ export default function AdminUsersPage() {
                           type="button"
                           className={entry.isAdmin ? styles.secondary : styles.primary}
                           onClick={() => setAdminConfirm({ user: entry, nextValue: !entry.isAdmin })}
-                          disabled={isSelf || isAdminBusy}
+                          disabled={isSelf || isAdminBusy || Boolean(entry.isSuperAdmin)}
+                          title={entry.isSuperAdmin ? t("superAdminProtected") : undefined}
                         >
                           {isAdminBusy
                             ? t("saving")
@@ -711,6 +735,31 @@ export default function AdminUsersPage() {
                 })}
               </div>
             ) : null}
+          </div>
+        ) : null}
+
+        {activeTab === "comments" && user.isSuperAdmin ? (
+          <div className={styles.tabPanel}>
+            <p className={pageStyles.muted}>{t("adminCommentsDescription")}</p>
+            {commentsLoading ? <PageSpinner label={t("adminCommentsLoading")} /> : null}
+            {commentsError && !commentsLoading ? <p className={pageStyles.error}>{commentsError}</p> : null}
+            {!commentsLoading && !commentsError && comments.length === 0 ? <p className={pageStyles.muted}>{t("adminCommentsEmpty")}</p> : null}
+            {!commentsLoading && !commentsError ? <div className={styles.list}>
+              {comments.map((comment) => (
+                <article key={`${comment.recipe.id}:${comment.id}`} className={styles.commentCard}>
+                  <div className={styles.commentMeta}>
+                    <span><Link href={`/profile/${comment.author.id}`}>@{comment.author.username}</Link> · <Link href={`/recipes/${comment.recipe.id}`}>{comment.recipe.title}</Link></span>
+                    <time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
+                  </div>
+                  <p>{comment.text}</p>
+                </article>
+              ))}
+            </div> : null}
+            {!commentsLoading && !commentsError && commentsTotalPages > 1 ? <div className={styles.pagination}>
+              <button type="button" className={styles.secondary} disabled={commentsPage <= 1} onClick={() => setCommentsPage((page) => page - 1)}>{t("previous")}</button>
+              <span className={styles.pageInfo}>{t("adminUsersPagination", { page: commentsPage, totalPages: commentsTotalPages })}</span>
+              <button type="button" className={styles.secondary} disabled={commentsPage >= commentsTotalPages} onClick={() => setCommentsPage((page) => page + 1)}>{t("next")}</button>
+            </div> : null}
           </div>
         ) : null}
 
