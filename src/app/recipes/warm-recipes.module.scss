@@ -1,0 +1,133 @@
+.page {
+  color: #30221d;
+}
+
+.filters,
+.searchPanel {
+  border: 1px solid #ead8ca;
+  border-radius: 16px;
+  background: #fffaf5;
+  box-shadow: 0 4px 18px rgba(90, 47, 28, 0.06);
+}
+
+.searchPanel {
+  gap: 18px;
+
+  input {
+    background: #fffefd;
+    border-color: #e5d4c8;
+  }
+
+  > button {
+    background: #b63b16;
+    color: #fff;
+  }
+}
+
+.ingredientChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 0 0 10px;
+
+  button {
+    padding: 5px 10px;
+    border: 0;
+    border-radius: 8px;
+    background: #fae1cc;
+    color: #803114;
+    font: inherit;
+    font-size: 13px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+
+  button:focus-visible {
+    outline: 2px solid #a63b1c;
+    outline-offset: 2px;
+  }
+}
+
+.grid {
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 18px;
+}
+
+.recipeCard {
+  min-width: 0;
+  padding: 0 0 16px;
+  border: 1px solid #ead8ca;
+  border-radius: 15px;
+  background: #fffaf5;
+  box-shadow: 0 4px 16px rgba(90, 47, 28, 0.07);
+
+  &::before {
+    display: none;
+  }
+
+  > div {
+    margin-left: 16px;
+    margin-right: 16px;
+  }
+}
+
+.recipeLink {
+  min-width: 0;
+}
+
+.imageFrame {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: 14px 14px 0 0;
+  background: #f7e6d9;
+  color: #b66a47;
+}
+
+.recipeImage {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.recipeImage[hidden] {
+  display: none;
+}
+
+.recipeBody {
+  padding: 16px 16px 0;
+
+  > p:not([class]) {
+    margin: 0 0 12px;
+    color: #746257;
+    font-size: 14px;
+    line-height: 1.5;
+  }
+
+  li {
+    background: #faeadc;
+    color: #713e2b;
+  }
+}
+
+@media (max-width: 640px) {
+  .filters,
+  .searchPanel {
+    padding: 16px;
+  }
+
+  .searchPanel > button {
+    width: 100%;
+  }
+
+  .grid {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+}

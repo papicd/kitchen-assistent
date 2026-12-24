@@ -1,0 +1,115 @@
+.wrap {
+  width: fit-content;
+  max-width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  margin: 20px auto;
+  padding: 10px 18px 10px 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-pill);
+  background: var(--surface-glass-94);
+  box-shadow: var(--shadow-sm);
+  color: var(--muted);
+  font-size: 14px;
+  animation: spinnerFadeIn 0.3s ease-out both;
+}
+
+.fullPage {
+  width: 100%;
+  min-height: 56vh;
+  flex-direction: column;
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 15px;
+
+  .spinner {
+    --spinner-size: 44px;
+    --spinner-thickness: 4px;
+  }
+}
+
+.spinner {
+  --spinner-size: 24px;
+  --spinner-thickness: 3px;
+  position: relative;
+  width: var(--spinner-size);
+  height: var(--spinner-size);
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    var(--primary-alpha-12) 0deg,
+    var(--primary-alpha-12) 60deg,
+    var(--primary-strong) 260deg,
+    var(--primary) 360deg
+  );
+  -webkit-mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--spinner-thickness)),
+    #000 calc(100% - var(--spinner-thickness) + 0.5px)
+  );
+  mask: radial-gradient(
+    farthest-side,
+    transparent calc(100% - var(--spinner-thickness)),
+    #000 calc(100% - var(--spinner-thickness) + 0.5px)
+  );
+  animation: spin 0.8s linear infinite;
+}
+
+.spinnerCore {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: var(--spinner-thickness);
+  height: var(--spinner-thickness);
+  border-radius: 50%;
+  background: var(--primary);
+  transform: translateX(-50%);
+}
+
+.sizeSm {
+  --spinner-size: 18px;
+  --spinner-thickness: 2.5px;
+}
+
+.sizeMd {
+  --spinner-size: 24px;
+}
+
+.sizeLg {
+  --spinner-size: 32px;
+  --spinner-thickness: 3.5px;
+}
+
+.label {
+  font-weight: 600;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes spinnerFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation-duration: 2s;
+  }
+}

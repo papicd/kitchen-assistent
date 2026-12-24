@@ -1,0 +1,105 @@
+@use "../styles/mixins" as *;
+
+.details {
+  max-width: 840px;
+
+  h1 {
+    margin: 0 0 12px;
+    font-size: var(--fs-page-title);
+    font-weight: 800;
+    letter-spacing: -0.03em;
+  }
+
+  p {
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  h2 {
+    margin-top: 32px;
+  }
+
+  li {
+    margin-bottom: 8px;
+    line-height: 1.6;
+  }
+}
+
+.detailsHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.detailsActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.editBtn {
+  @include button-soft;
+  flex-shrink: 0;
+  min-height: 40px;
+}
+
+.deleteBtnOutline {
+  @include button-danger-outline;
+  flex-shrink: 0;
+  min-height: 40px;
+}
+
+.cardWrapper {
+  position: relative;
+
+  > a {
+    height: 100%;
+  }
+
+  &:hover .deleteBtn,
+  &:focus-within .deleteBtn {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.deleteBtn {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--white);
+  color: var(--muted);
+  box-shadow: var(--shadow-sm);
+  cursor: pointer;
+  opacity: 0;
+  transform: translateY(-2px);
+  transition:
+    opacity var(--transition-fast),
+    transform var(--transition-fast),
+    background var(--transition-fast),
+    color var(--transition-fast),
+    border-color var(--transition-fast);
+
+  &:hover {
+    border-color: rgba(220, 38, 38, 0.35);
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+}
+
+@media (hover: none) {
+  .deleteBtn {
+    opacity: 1;
+    transform: none;
+  }
+}
