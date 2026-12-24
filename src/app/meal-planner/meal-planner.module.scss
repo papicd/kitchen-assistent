@@ -1,0 +1,481 @@
+@use "../styles/mixins" as *;
+
+/* ---------------------------------------------------------------------------
+ * Intro + stats
+ * ------------------------------------------------------------------------- */
+
+.introCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  border-color: var(--primary-alpha-14);
+  background: var(--gradient-primary-soft);
+
+  strong {
+    display: block;
+    margin-bottom: 4px;
+    color: var(--foreground);
+    font-size: 15.5px;
+    font-weight: 700;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+}
+
+.introMeta {
+  flex-shrink: 0;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 16px;
+  border: 1px solid var(--primary-alpha-18);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  color: var(--primary);
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: var(--shadow-xs);
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 20px;
+}
+
+.statCard {
+  position: relative;
+  display: grid;
+  gap: 10px;
+  overflow: hidden;
+
+  &::after {
+    content: "";
+    position: absolute;
+    top: -40px;
+    right: -40px;
+    width: 120px;
+    height: 120px;
+    border-radius: 50%;
+    background: radial-gradient(circle, var(--primary-alpha-12), transparent 70%);
+  }
+
+  &:nth-child(2)::after {
+    background: radial-gradient(circle, rgba(198, 94, 59, 0.1), transparent 70%);
+  }
+
+  &:nth-child(3)::after {
+    background: radial-gradient(circle, rgba(99, 102, 241, 0.12), transparent 70%);
+  }
+}
+
+.statLabel {
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.statValue {
+  color: var(--foreground);
+  font-size: clamp(28px, 3.5vw, 36px);
+  font-weight: 800;
+  line-height: 1.05;
+  letter-spacing: -0.03em;
+}
+
+/* ---------------------------------------------------------------------------
+ * Controls
+ * ------------------------------------------------------------------------- */
+
+.controlsCard {
+  display: grid;
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.weekNav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 18px;
+  border-bottom: 1px solid var(--border-soft);
+}
+
+.weekSummary {
+  display: grid;
+  gap: 2px;
+  text-align: center;
+
+  strong {
+    color: var(--foreground);
+    font-size: 16px;
+    font-weight: 750;
+  }
+
+  span {
+    color: var(--muted);
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+}
+
+.toolbarGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) auto;
+  align-items: end;
+  gap: 14px;
+}
+
+.filterField,
+.noteField {
+  display: grid;
+  gap: 7px;
+
+  > span {
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+  }
+
+  input {
+    @include input-base;
+    min-height: 44px;
+  }
+
+  select {
+    @include select-base;
+    min-height: 44px;
+  }
+
+  textarea {
+    @include textarea-base;
+    min-height: 84px;
+  }
+}
+
+.toolbarActions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.availableText {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.emptyCard {
+  margin-top: 20px;
+  text-align: center;
+
+  h2 {
+    margin-bottom: 6px;
+  }
+
+  > div {
+    justify-content: center;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Calendar
+ * ------------------------------------------------------------------------- */
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(330px, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.dayCard {
+  position: relative;
+  display: grid;
+  align-content: start;
+  gap: 16px;
+  padding: 20px;
+}
+
+.dayCardToday {
+  border-color: var(--primary-alpha-45);
+  box-shadow:
+    0 0 0 4px var(--primary-alpha-12),
+    var(--shadow-md);
+
+  .dayHeader strong::after {
+    content: "•";
+    margin-left: 6px;
+    color: var(--primary-strong);
+  }
+}
+
+.dayHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+
+  strong {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--foreground);
+    font-size: 16px;
+    font-weight: 750;
+    text-transform: capitalize;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    font-weight: 500;
+  }
+}
+
+.clearDayButton {
+  min-height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--white);
+  color: var(--muted);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+
+  &:hover {
+    border-color: rgba(220, 38, 38, 0.3);
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+}
+
+.slotList {
+  display: grid;
+  gap: 10px;
+}
+
+.slotCard {
+  display: grid;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--panel-soft);
+  transition: border-color var(--transition-fast), background var(--transition-fast);
+
+  &:focus-within {
+    border-color: var(--primary-alpha-28);
+    background: var(--white);
+  }
+
+  select {
+    @include select-base;
+    min-height: 40px;
+    padding-top: 8px;
+    padding-bottom: 8px;
+    font-size: 14px;
+  }
+}
+
+.slotHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+
+  a {
+    color: var(--primary);
+    font-size: 12.5px;
+    font-weight: 650;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.slotLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--chip-text-strong);
+  font-size: 11.5px;
+  font-weight: 750;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+
+  &::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--primary-strong);
+  }
+}
+
+.slotRecipeMeta,
+.slotHint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.slotRecipeMeta {
+  strong {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--foreground);
+    font-weight: 650;
+  }
+
+  p {
+    @include line-clamp(2);
+    margin: 0;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Summaries
+ * ------------------------------------------------------------------------- */
+
+.bottomGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin-top: 20px;
+}
+
+.summaryCard {
+  display: grid;
+  align-content: start;
+  gap: 16px;
+}
+
+.sectionHeader {
+  h2 {
+    margin: 0 0 4px;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+  }
+}
+
+.shoppingList,
+.recipeUsageList {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 14px;
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius-md);
+    background: var(--panel-soft);
+  }
+
+  strong {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--foreground);
+    font-weight: 650;
+  }
+
+  p {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.5;
+  }
+
+  span {
+    @include chip;
+    flex-shrink: 0;
+    background: var(--accent-soft);
+    color: var(--primary);
+    font-size: 12px;
+    font-weight: 700;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * Responsive
+ * ------------------------------------------------------------------------- */
+
+@media (max-width: 1100px) {
+  .toolbarGrid,
+  .bottomGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .toolbarActions {
+    justify-content: flex-start;
+  }
+}
+
+@media (max-width: 760px) {
+  .introCard {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .introMeta {
+    justify-content: center;
+  }
+
+  .statsGrid,
+  .calendarGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .weekNav {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+
+    .weekSummary {
+      grid-column: 1 / -1;
+      grid-row: 1;
+    }
+
+    button {
+      width: 100%;
+    }
+  }
+
+  .toolbarActions button {
+    flex: 1 1 auto;
+  }
+
+  .shoppingList li,
+  .recipeUsageList li {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

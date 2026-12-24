@@ -1,0 +1,208 @@
+:root {
+  /*
+   * LAYOUT
+   * App shell dimensions shared by the sidebar and the content area.
+   */
+  --sidebar-width: 264px;
+  --sidebar-width-collapsed: 80px;
+  --topbar-height: 64px;
+  --content-max-width: 1320px;
+
+  /*
+   * COLOR TOKENS
+   * Base UI colors used for backgrounds, surfaces, text, and states.
+   */
+  --background: #fbf5f1;
+  --foreground: #28201d;
+  --muted: #756864;
+  --panel: #fffdfb;
+  --panel-soft: #fff8f3;
+  --panel-warm: #fbece3;
+  --input: #fffdfb;
+  --white: #ffffff;
+  --text-on-dark: #ffffff;
+
+  --border: #eadbd2;
+  --border-soft: #f2e7e0;
+  --border-strong: #d9c4b8;
+
+  --primary: #a93617;
+  --primary-hover: #86280f;
+  --primary-strong: #a93617;
+  --primary-deep: #72220e;
+
+  --accent-warm: #c34820;
+  --accent-warm-soft: #ffeadb;
+  --accent-warm-text: #8e2d13;
+  --accent-gold: #e99738;
+
+  --danger: #dc2626;
+  --danger-hover: #b91c1c;
+  --danger-soft: #fef2f2;
+
+  --success: #16a34a;
+  --accent-success: #16a34a;
+  --accent-success-soft: #dcfce7;
+
+  --accent-soft: #fae3d3;
+  --surface-subtle: #fbefe8;
+  --surface-hover-soft: #fff5ee;
+
+  --chip-bg: #ffead9;
+  --chip-text: #773117;
+  --chip-text-strong: #67230d;
+
+  --accent-mint-soft: #fff1e6;
+  --accent-mint-soft-2: #fbe5d6;
+  --accent-mint-soft-3: #fff8f3;
+
+  --rating-star-empty: #d9dedc;
+  --rating-star-hover-bg: #fff7e6;
+  --rating-star-filled: #f5a524;
+
+  --selection-bg: rgba(195, 72, 32, 0.2);
+
+  /*
+   * GRADIENTS
+   * Reusable brand gradients for hero areas, primary buttons and accents.
+   */
+  --gradient-primary: linear-gradient(135deg, #c44a20 0%, #a93617 65%, #87280e 100%);
+  --gradient-primary-soft: linear-gradient(135deg, #fff4eb 0%, #fbe9dd 60%, #fbe0cc 100%);
+  --gradient-warm: linear-gradient(135deg, #eda34c 0%, #d3662e 50%, #a93617 100%);
+  --gradient-hero: linear-gradient(135deg, #5b2a1c 0%, #381d17 60%, #28150f 100%);
+
+  /*
+   * SIDEBAR
+   * Dark herb-green navigation rail.
+   */
+  --sidebar-bg: #fffaf7;
+  --sidebar-text: #5f4c43;
+  --sidebar-text-strong: #35231c;
+  --sidebar-muted: #99847a;
+  --sidebar-hover: #f9ece4;
+  --sidebar-border: #f0dfd5;
+  --sidebar-active-bg: #b94a28;
+  --sidebar-active-text: #ffffff;
+  --sidebar-accent: #a93617;
+
+  /*
+   * DECORATIVE BACKGROUNDS
+   * Subtle gradients and overlays for body and glass surfaces.
+   */
+  --bg-accent-primary-soft: rgba(195, 72, 32, 0.07);
+  --bg-accent-gold-soft: rgba(233, 151, 56, 0.08);
+  --bg-warm-start: #fbf5f1;
+  --header-glass-start: rgba(251, 245, 241, 0.96);
+  --header-glass-end: rgba(251, 245, 241, 0.8);
+  --header-panel-bg: rgba(255, 250, 247, 0.96);
+  --overlay-dark-45: rgba(55, 27, 16, 0.46);
+  --surface-glass-82: rgba(255, 250, 247, 0.86);
+  --surface-glass-94: rgba(255, 250, 247, 0.96);
+  --surface-glass-96: rgba(255, 250, 247, 0.98);
+  --panel-soft-alpha-92: rgba(255, 248, 243, 0.94);
+
+  /*
+   * TOAST
+   */
+  --toast-bg: #fffdfb;
+  --toast-border: var(--border);
+  --toast-text: var(--foreground);
+
+  /*
+   * TYPOGRAPHY - FAMILIES
+   * Shared font families for body and headings.
+   */
+  --font-family-base: var(--font-geist-sans), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-family-heading: var(--font-family-base);
+  --font-family-mono: var(--font-geist-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /*
+   * TYPOGRAPHY - SIZES
+   * Reusable size scale from captions to hero titles.
+   */
+  --fs-home-hero-title: clamp(34px, 4.6vw, 58px);
+  --fs-home-section-title: clamp(24px, 3vw, 34px);
+  --fs-page-title: clamp(28px, 3.2vw, 38px);
+  --fs-title-lg: 26px;
+  --fs-title-md: 20px;
+  --fs-body-lg: 17px;
+  --fs-body-md: 15px;
+  --fs-label-sm: 12px;
+  --fs-caption: 11px;
+
+  /*
+   * TYPOGRAPHY - WEIGHTS
+   * Semantic weights for regular text, labels, headings, and emphasis.
+   */
+  --fw-regular: 400;
+  --fw-medium: 500;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --fw-extrabold: 800;
+  --fw-black: 900;
+
+  /*
+   * RADII
+   */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 28px;
+  --radius-pill: 999px;
+
+  /*
+   * ALPHA COLORS
+   * Reusable translucency tokens for borders, overlays, and focus states.
+   */
+  --ink-alpha-06: rgba(22, 32, 30, 0.06);
+  --ink-alpha-08: rgba(22, 32, 30, 0.08);
+  --ink-alpha-10: rgba(22, 32, 30, 0.1);
+  --ink-alpha-12: rgba(22, 32, 30, 0.12);
+  --ink-alpha-14: rgba(22, 32, 30, 0.14);
+  --ink-alpha-18: rgba(22, 32, 30, 0.18);
+  --ink-alpha-22: rgba(22, 32, 30, 0.22);
+  --ink-alpha-28: rgba(22, 32, 30, 0.28);
+  --ink-alpha-30: rgba(22, 32, 30, 0.3);
+
+  --primary-alpha-12: rgba(169, 54, 23, 0.12);
+  --primary-alpha-14: rgba(169, 54, 23, 0.14);
+  --primary-alpha-18: rgba(169, 54, 23, 0.18);
+  --primary-alpha-20: rgba(169, 54, 23, 0.2);
+  --primary-alpha-22: rgba(169, 54, 23, 0.22);
+  --primary-alpha-24: rgba(169, 54, 23, 0.24);
+  --primary-alpha-28: rgba(169, 54, 23, 0.28);
+  --primary-alpha-30: rgba(169, 54, 23, 0.3);
+  --primary-alpha-35: rgba(169, 54, 23, 0.35);
+  --primary-alpha-45: rgba(169, 54, 23, 0.45);
+  --primary-alpha-55: rgba(169, 54, 23, 0.55);
+
+  --white-alpha-40: rgba(255, 255, 255, 0.4);
+
+  /*
+   * SHADOWS
+   * Elevation presets for cards, dialogs, toasts, and floating UI blocks.
+   */
+  --shadow-xs: 0 1px 2px rgba(16, 28, 26, 0.05);
+  --shadow-sm: 0 1px 2px rgba(16, 28, 26, 0.04), 0 2px 8px -2px rgba(16, 28, 26, 0.06);
+  --shadow-md: 0 2px 4px rgba(16, 28, 26, 0.03), 0 12px 28px -10px rgba(16, 28, 26, 0.14);
+  --shadow-lg: 0 4px 8px rgba(16, 28, 26, 0.04), 0 24px 48px -16px rgba(16, 28, 26, 0.22);
+  --shadow-primary: 0 8px 20px -6px rgba(169, 54, 23, 0.38);
+  --shadow-focus: 0 0 0 4px rgba(195, 72, 32, 0.2);
+
+  --shadow-elev-md: var(--shadow-lg);
+  --shadow-elev-lg: var(--shadow-md);
+  --shadow-elev-xl: var(--shadow-sm);
+
+  /*
+   * MOTION
+   */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --transition-fast: 0.15s var(--ease-out);
+  --transition-base: 0.25s var(--ease-out);
+}
+
+html[data-sidebar="collapsed"] {
+  --sidebar-width: var(--sidebar-width-collapsed);
+}

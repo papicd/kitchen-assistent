@@ -1,0 +1,48 @@
+@use "../app/styles/mixins" as *;
+
+.overlay {
+  @include dialog-overlay;
+}
+
+.dialog {
+  @include dialog-panel(420px);
+}
+
+.header {
+  display: grid;
+  justify-items: center;
+}
+
+.icon {
+  @include dialog-icon(var(--danger-soft), var(--danger));
+}
+
+.title {
+  @include dialog-title;
+}
+
+.description {
+  @include dialog-description;
+}
+
+.actions {
+  @include dialog-actions;
+}
+
+.cancel {
+  @include button-secondary;
+}
+
+.confirm {
+  @include button-danger;
+}
+
+@media (max-width: 420px) {
+  .dialog {
+    padding: 24px 20px 20px;
+  }
+
+  .actions {
+    flex-direction: column-reverse;
+  }
+}

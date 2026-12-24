@@ -1,0 +1,79 @@
+.wrap {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.stars {
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+}
+
+.starButton,
+.starStatic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--rating-star-empty);
+  line-height: 1;
+}
+
+.starStatic {
+  width: 18px;
+  height: 18px;
+  font-size: 17px;
+}
+
+.starButton {
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  font-size: 24px;
+  cursor: pointer;
+  transition:
+    transform var(--transition-fast),
+    color var(--transition-fast),
+    background var(--transition-fast);
+
+  &:hover:not(:disabled) {
+    background: var(--rating-star-hover-bg);
+    color: var(--rating-star-filled);
+    transform: scale(1.12);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: 0 0 0 3px rgba(245, 165, 36, 0.35);
+  }
+
+  &:disabled {
+    cursor: not-allowed;
+    opacity: 0.6;
+  }
+}
+
+.filled {
+  color: var(--rating-star-filled);
+  text-shadow: 0 1px 6px rgba(245, 165, 36, 0.35);
+}
+
+.summary {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.helper {
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--rating-star-hover-bg);
+  color: var(--accent-warm-text);
+  font-size: 12.5px;
+  font-weight: 650;
+}
