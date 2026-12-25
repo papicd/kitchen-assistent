@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import {
   ChangeEvent,
   ClipboardEvent,
-  CSSProperties,
   DragEvent,
   FormEvent,
   KeyboardEvent,
@@ -16,7 +15,8 @@ import {
   useState,
 } from "react";
 import { Icon, IconName } from "../../components/Icon";
-import { RecipeTypeBadges, getTextColor } from "../../components/RecipeTypeBadges";
+import { RecipeTypeBadges } from "../../components/RecipeTypeBadges";
+import { RecipeTypeMultiSelect } from "../../components/RecipeTypeMultiSelect";
 import { SuccessDialog } from "../../components/SuccessDialog";
 import { createRecipe, getRecipeTypes } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
@@ -138,8 +138,11 @@ export default function AddRecipePage() {
   const [stepRows, setStepRows] = useState<Row[]>(() => [createRow()]);
 
   const [recipeTypes, setRecipeTypes] = useState<RecipeType[]>([]);
-  const [typesLoading, setTypesLoading] = useState(true);
+  const [typesLoading, setTypesLoading] = useState(false);
+  const [typesError, setTypesError] = useState("");
   const [selectedTypeIds, setSelectedTypeIds] = useState<string[]>([]);
+  const selectedTypeIdsRef = useRef<string[]>([]);
+  const typesRequestRef = useRef(0);
 
   const [mediaItems, setMediaItems] = useState<MediaEntry[]>([]);
   const [mediaUrl, setMediaUrl] = useState("");
@@ -163,23 +166,31 @@ export default function AddRecipePage() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
-    let isMounted = true;
+    return () => { typesRequestRef.current += 1; };
+  }, []);
 
+  function loadRecipeTypes() {
+    const request = ++typesRequestRef.current;
+    setTypesLoading(true);
+    setTypesError("");
     getRecipeTypes()
       .then((types) => {
-        if (isMounted) setRecipeTypes(types);
+        if (request !== typesRequestRef.current) return;
+        setRecipeTypes((previous) => [
+          ...types,
+          ...previous.filter((type) =>
+            selectedTypeIdsRef.current.includes(type.id) && !types.some((item) => item.id === type.id)),
+        ]);
       })
       .catch((loadError) => {
-        if (isMounted) showApiError(loadError, t("cannotLoadRecipeTypes"));
+        if (request !== typesRequestRef.current) return;
+        setTypesError(loadError instanceof Error ? loadError.message : t("cannotLoadRecipeTypes"));
+        showApiError(loadError, t("cannotLoadRecipeTypes"));
       })
       .finally(() => {
-        if (isMounted) setTypesLoading(false);
+        if (request === typesRequestRef.current) setTypesLoading(false);
       });
-
-    return () => {
-      isMounted = false;
-    };
-  }, [showApiError, t]);
+  }
 
   useEffect(() => {
     const target = pendingFocus.current;
@@ -396,10 +407,9 @@ export default function AddRecipePage() {
 
   /* ── Recipe types ───────────────────────────────────────────────────── */
 
-  function toggleType(id: string) {
-    setSelectedTypeIds((current) =>
-      current.includes(id) ? current.filter((value) => value !== id) : [...current, id],
-    );
+  function changeSelectedTypes(ids: string[]) {
+    selectedTypeIdsRef.current = ids;
+    setSelectedTypeIds(ids);
   }
 
   /* ── Media ──────────────────────────────────────────────────────────── */
@@ -541,6 +551,7 @@ export default function AddRecipePage() {
     setIngredientRows([createRow()]);
     setStepRows([createRow()]);
     setSelectedTypeIds([]);
+    selectedTypeIdsRef.current = [];
     setMediaItems([]);
     setMediaUrl("");
     setMediaError("");
@@ -871,9 +882,9 @@ export default function AddRecipePage() {
             >
               <div className={styles.field}>
                 <div className={styles.labelRow}>
-                  <span className={styles.label} id="recipe-types-label">
+                  <label className={styles.label} htmlFor="typeIds">
                     {t("recipeTypesLabel")}
-                  </span>
+                  </label>
                   {selectedTypeIds.length > 0 ? (
                     <span className={styles.counter}>
                       {t("recipeTypePickerSelectedCount", { count: selectedTypeIds.length })}
@@ -881,44 +892,20 @@ export default function AddRecipePage() {
                   ) : null}
                 </div>
 
-                {typesLoading ? (
-                  <div className={styles.typeChips} aria-hidden="true">
-                    {Array.from({ length: 6 }, (_, index) => (
-                      <span key={index} className={styles.chipSkeleton} />
-                    ))}
-                  </div>
-                ) : recipeTypes.length === 0 ? (
-                  <p className={styles.emptyHint}>{t("noRecipeTypesAvailable")}</p>
-                ) : (
-                  <div className={styles.typeChips} role="group" aria-labelledby="recipe-types-label">
-                    {recipeTypes.map((type) => {
-                      const selected = selectedTypeSet.has(type.id);
-                      return (
-                        <button
-                          key={type.id}
-                          type="button"
-                          className={`${styles.typeChip} ${selected ? styles.typeChipSelected : ""}`}
-                          style={
-                            {
-                              "--type-color": type.color,
-                              "--type-text": getTextColor(type.color),
-                            } as CSSProperties
-                          }
-                          aria-pressed={selected}
-                          title={type.description || undefined}
-                          onClick={() => toggleType(type.id)}
-                        >
-                          {selected ? (
-                            <Icon name="check" size={14} strokeWidth={2.8} />
-                          ) : (
-                            <span className={styles.typeSwatch} aria-hidden="true" />
-                          )}
-                          {type.name}
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
+                <RecipeTypeMultiSelect
+                  id="typeIds"
+                  options={recipeTypes}
+                  selectedIds={selectedTypeIds}
+                  onChangeAction={changeSelectedTypes}
+                  onOpen={loadRecipeTypes}
+                  placeholder={t("recipeTypePickerPlaceholder")}
+                  selectedCountLabelAction={(count) => t("recipeTypePickerSelectedCount", { count })}
+                  selectAllLabel={t("selectAllTypes")}
+                  clearLabel={t("clearTypes")}
+                  emptyLabel={typesLoading ? t("loadingRecipeTypes") : t("noRecipeTypesAvailable")}
+                />
+                {typesLoading && recipeTypes.length > 0 ? <p role="status">{t("loadingRecipeTypes")}</p> : null}
+                {typesError ? <p className={styles.error} role="alert">{typesError}</p> : null}
               </div>
 
               <div className={styles.fieldGrid}>

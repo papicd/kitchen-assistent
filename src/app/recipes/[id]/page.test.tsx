@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@testing-library/dom";
 import RecipeDetailsPage from "./page";
-import { addRecipeComment, getRecipe, getRecipeCollections, getSavedRecipes, rateRecipe } from "@/lib/api";
+import { addRecipeComment, addRecipeToCollection, getRecipe, getRecipeCollections, getSavedRecipes, rateRecipe } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 jest.mock("next/navigation", () => ({
@@ -85,5 +85,26 @@ describe("public recipe details", () => {
     await screen.findByRole("heading", { name: "Test recipe" });
     expect(screen.queryAllByRole("button", { name: "rateWithStars" })).toHaveLength(0);
     expect(screen.getByText("authorCannotRate")).toBeInTheDocument();
+  });
+
+  it("adds a recipe when a collection is selected and updates its saved state", async () => {
+    jest.mocked(useAuth).mockReturnValue({
+      token: "token", user: author, isLoggedIn: true, showApiError, showSuccess,
+    } as unknown as ReturnType<typeof useAuth>);
+    const collection = { id: "collection-1", name: "Dinner", recipeIds: [] };
+    jest.mocked(getRecipeCollections).mockResolvedValue([collection]);
+    jest.mocked(addRecipeToCollection).mockResolvedValue({ ...collection, recipeIds: [recipe.id] });
+    render(<RecipeDetailsPage />);
+    const select = await screen.findByRole("combobox", { name: "chooseCollection" });
+    await waitFor(() => expect(select).toBeEnabled());
+    expect(getRecipeCollections).not.toHaveBeenCalled();
+    fireEvent.click(select);
+    fireEvent.click(await screen.findByRole("option", { name: "Dinner" }));
+    await waitFor(() => expect(select).toHaveTextContent("Dinner"));
+    expect(addRecipeToCollection).toHaveBeenCalledWith(collection.id, recipe.id, "token");
+    expect(screen.getByRole("button", { name: "saved" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.queryByRole("button", { name: "addToCollection" })).not.toBeInTheDocument();
+    fireEvent.click(select);
+    await waitFor(() => expect(getRecipeCollections).toHaveBeenCalledTimes(2));
   });
 });

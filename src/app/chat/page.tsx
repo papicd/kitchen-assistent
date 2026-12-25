@@ -1,10 +1,12 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
+import { AsyncSearchDropdown } from "../../components/AsyncSearchDropdown";
 import { Avatar } from "../../components/Avatar";
 import { PageSpinner } from "../../components/PageSpinner";
-import { getChatConversations } from "../../lib/api";
+import { getChatConversations, getChatRecipients } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { ChatConversation } from "../../lib/types";
 import { useTranslation } from "../../lib/useTranslation";
@@ -28,8 +30,22 @@ function formatTime(dateStr: string) {
 export default function ChatPage() {
   const { token, isLoggedIn, user, showApiError } = useAuth();
   const { t } = useTranslation();
+  const router = useRouter();
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
   const [loading, setLoading] = useState(true);
+
+  const loadRecipients = useCallback(async (query: string, page: number) => {
+    if (!token) throw new Error("Not authenticated");
+    const result = await getChatRecipients(token, query, page);
+    return {
+      items: result.items.map((recipient) => ({
+        value: recipient.id,
+        label: `${recipient.firstName} ${recipient.lastName}`.trim(),
+        description: `@${recipient.username}`,
+      })),
+      hasMore: result.hasMore,
+    };
+  }, [token]);
 
   useEffect(() => {
     if (!token || !isLoggedIn) {
@@ -63,6 +79,11 @@ export default function ChatPage() {
           <h1>{t("chatTitle")}</h1>
           <p>{t("chatDescription")}</p>
         </div>
+        <AsyncSearchDropdown label={t("newMessage")} searchLabel={t("searchUsersLabel")}
+          searchPlaceholder={t("searchUsersPlaceholder")} loadingLabel={t("loadingUsers")}
+          emptyLabel={t("noUsersFound")} errorLabel={t("cannotLoadUsers")}
+          retryLabel={t("retry")} loadMoreLabel={t("loadMoreRecipes")}
+          loadOptions={loadRecipients} onSelect={(id) => router.push(`/chat/${id}`)} />
       </header>
 
       <section className={pageStyles.card}>
@@ -120,6 +141,4 @@ export default function ChatPage() {
     </main>
   );
 }
-
-
 

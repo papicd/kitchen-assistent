@@ -7,6 +7,7 @@ import {
   ChatConversationResponse,
   ChatConversationsResponse,
   ChatMessage,
+  ChatRecipientsResponse,
   Ingredient,
   NotificationsResponse,
   PaginatedAdminUsers,
@@ -500,6 +501,11 @@ export function getAuditLog(
 }
 
 // ─── Chat ────────────────────────────────────────────────────────────────────
+
+export function getChatRecipients(token: string, query = '', page = 1) {
+  const params = new URLSearchParams({ query: query.trim(), page: String(page) });
+  return request<ChatRecipientsResponse>(`/chat/recipients?${params.toString()}`, { token });
+}
 
 export function sendChatMessage(recipientId: string, text: string, token: string) {
   return request<ChatMessage>('/chat/messages', { token, body: { recipientId, text } });

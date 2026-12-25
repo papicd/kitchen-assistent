@@ -10,6 +10,7 @@ type Props = {
   options: RecipeType[];
   selectedIds: string[];
   onChangeAction: (ids: string[]) => void;
+  onOpen?: () => void;
   placeholder: string;
   selectedCountLabelAction: (count: number) => string;
   selectAllLabel: string;
@@ -39,6 +40,7 @@ export function RecipeTypeMultiSelect({
   options,
   selectedIds,
   onChangeAction,
+  onOpen,
   placeholder,
   selectedCountLabelAction,
   selectAllLabel,
@@ -119,7 +121,10 @@ export function RecipeTypeMultiSelect({
         id={id}
         type="button"
         className={styles.control}
-        onClick={() => setOpen((prev) => !prev)}
+        onClick={() => {
+          if (!open) onOpen?.();
+          setOpen(!open);
+        }}
         aria-haspopup="listbox"
         aria-expanded={open}
       >
@@ -201,4 +206,3 @@ export function RecipeTypeMultiSelect({
     </div>
   );
 }
-

@@ -3,13 +3,12 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { CollectionPicker, usePickerCollections } from "@/components/CollectionPicker";
 import { PageSpinner } from "@/components/PageSpinner";
 import { RecipeTypeBadges } from "@/components/RecipeTypeBadges";
 import { RecipeTypeMultiSelect } from "@/components/RecipeTypeMultiSelect";
 import { StarRating } from "@/components/StarRating";
 import {
-  addRecipeToCollection,
-  getRecipeCollections,
   getRecipeTypes,
   getRecipesPage,
   getSavedRecipes,
@@ -17,7 +16,7 @@ import {
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/useTranslation";
-import { RecipeBrowseFilters, RecipeCollection, RecipeListItem, RecipeSort, RecipeType } from "@/lib/types";
+import { RecipeBrowseFilters, RecipeListItem, RecipeSort, RecipeType } from "@/lib/types";
 import styles from "../page.module.scss";
 import warm from "./warm-recipes.module.scss";
 
@@ -31,11 +30,10 @@ export default function RecipesPage() {
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
   const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [savedLoading, setSavedLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [collections, setCollections] = useState<RecipeCollection[]>([]);
-  const [busyCollectionRecipeId, setBusyCollectionRecipeId] = useState<string | null>(null);
-  const [selectedCollectionByRecipe, setSelectedCollectionByRecipe] = useState<Record<string, string>>({});
-  const [openCollectionPickerRecipeId, setOpenCollectionPickerRecipeId] = useState<string | null>(null);
+  const { collections, setCollections, loadCollections, collectionsLoading, currentSession } = usePickerCollections(token, isLoggedIn);
+  const [busyCollectionRecipeIds, setBusyCollectionRecipeIds] = useState<string[]>([]);
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const [groceriesInput, setGroceriesInput] = useState("");
@@ -141,33 +139,45 @@ export default function RecipesPage() {
     void loadRecipes(1, true);
   }, [browseFiltersKey, loadRecipes]);
 
-  useEffect(() => {
-    getRecipeTypes()
-      .then(setRecipeTypes)
-      .catch(() => {
-        setRecipeTypes([]);
-      });
-  }, []);
+  const recipeTypesRequest = useRef(0);
+  useEffect(() => () => { recipeTypesRequest.current++; }, []);
+  const loadRecipeTypes = useCallback(async () => {
+    const request = ++recipeTypesRequest.current;
+    try {
+      const items = await getRecipeTypes();
+      if (request === recipeTypesRequest.current) setRecipeTypes(items);
+    } catch (err) {
+      if (request === recipeTypesRequest.current) showApiError(err, t("recipesUnavailable"));
+    }
+  }, [showApiError, t]);
 
   useEffect(() => {
+    setSavingId(null);
+    setBusyCollectionRecipeIds([]);
+  }, [token, isLoggedIn]);
+
+  useEffect(() => {
+    let active = true;
     if (!token || !isLoggedIn) {
       setSavedIds([]);
-      setCollections([]);
-      setSelectedCollectionByRecipe({});
-      setOpenCollectionPickerRecipeId(null);
-      return;
+      setSavedLoading(false);
+      return () => { active = false; };
     }
 
-    Promise.all([getSavedRecipes(token), getRecipeCollections(token)])
-      .then(([saved, collectionItems]) => {
+    setSavedLoading(true);
+    getSavedRecipes(token)
+      .then((saved) => {
+        if (!active) return;
         setSavedIds(saved.map((recipe) => recipe.id));
-        setCollections(collectionItems);
       })
-      .catch(() => {
+      .catch((err) => {
+        if (!active) return;
         setSavedIds([]);
-        setCollections([]);
-      });
-  }, [isLoggedIn, token]);
+        showApiError(err, t("collectionAddRecipeFailed"));
+      })
+      .finally(() => { if (active) setSavedLoading(false); });
+    return () => { active = false; };
+  }, [isLoggedIn, token, showApiError, t]);
 
   useEffect(() => {
     if (!hasMore || loading || loadingMore) {
@@ -198,10 +208,15 @@ export default function RecipesPage() {
       return;
     }
 
+    const valid = currentSession();
     setSavingId(recipeId);
 
     try {
       const result = await toggleSaveRecipe(recipeId, token);
+      if (!valid()) return;
+      if (!result.saved) {
+        setCollections((prev) => prev.map((collection) => ({ ...collection, recipeIds: collection.recipeIds.filter((id) => id !== recipeId) })));
+      }
       setSavedIds((prev) => {
         const hasRecipe = prev.includes(recipeId);
 
@@ -217,44 +232,10 @@ export default function RecipesPage() {
       });
       showSuccess(t(result.saved ? "recipeSavedToCollection" : "recipeRemovedFromCollection"));
     } catch (err) {
-      showApiError(err, t("saveFailed"));
+      if (valid()) showApiError(err, t("saveFailed"));
     } finally {
-      setSavingId(null);
+      if (valid()) setSavingId(null);
     }
-  }
-
-  async function handleAddToCollection(recipeId: string) {
-    if (!token) {
-      return;
-    }
-
-    const collectionId = selectedCollectionByRecipe[recipeId];
-    if (!collectionId) {
-      return;
-    }
-
-    setBusyCollectionRecipeId(recipeId);
-
-    try {
-      const updated = await addRecipeToCollection(collectionId, recipeId, token);
-      setCollections((prev) => prev.map((collection) => (collection.id === collectionId ? updated : collection)));
-      setSavedIds((prev) => (prev.includes(recipeId) ? prev : [...prev, recipeId]));
-      showSuccess(t("recipeAddedToNamedCollection", { name: updated.name }));
-    } catch (err) {
-      showApiError(err, t("collectionAddRecipeFailed"));
-    } finally {
-      setBusyCollectionRecipeId(null);
-    }
-  }
-
-  function getSelectedCollectionName(recipeId: string) {
-    const selectedId = selectedCollectionByRecipe[recipeId];
-    if (!selectedId) {
-      return t("chooseCollection");
-    }
-
-    const selected = collections.find((collection) => collection.id === selectedId);
-    return selected?.name ?? t("chooseCollection");
   }
 
   function resetFilters() {
@@ -303,6 +284,7 @@ export default function RecipesPage() {
             <span>{t("recipeTypesLabel")}</span>
             <RecipeTypeMultiSelect
               options={recipeTypes}
+              onOpen={loadRecipeTypes}
               selectedIds={selectedTypeIds}
               onChangeAction={setSelectedTypeIds}
               placeholder={t("recipeTypePickerPlaceholder")}
@@ -428,7 +410,7 @@ export default function RecipesPage() {
                     type="button"
                     className={`${styles.saveBtn} ${savedIds.includes(recipe.id) ? styles.saveBtnActive : ""}`}
                     aria-pressed={savedIds.includes(recipe.id)}
-                    disabled={savingId === recipe.id}
+                    disabled={savedLoading || collectionsLoading || savingId !== null || busyCollectionRecipeIds.length > 0}
                     onClick={() => handleSave(recipe.id)}
                   >
                     {savingId === recipe.id
@@ -440,55 +422,13 @@ export default function RecipesPage() {
                 </div>
               ) : null}
             </div>
-            {isLoggedIn && collections.length > 0 ? (
+            {isLoggedIn ? (
               <div className={styles.collectionPickerRow}>
-                <div className={styles.collectionPicker}>
-                  <button
-                    type="button"
-                    className={styles.collectionPickerTrigger}
-                    onClick={() =>
-                      setOpenCollectionPickerRecipeId((current) => (current === recipe.id ? null : recipe.id))
-                    }
-                  >
-                    <span>{getSelectedCollectionName(recipe.id)}</span>
-                    <Icon name="chevronDown" size={16} />
-                  </button>
-                  {openCollectionPickerRecipeId === recipe.id ? (
-                    <div className={styles.collectionPickerMenu}>
-                      {collections.map((collection) => (
-                        <button
-                          key={collection.id}
-                          type="button"
-                          className={`${styles.collectionPickerItem} ${
-                            selectedCollectionByRecipe[recipe.id] === collection.id
-                              ? styles.collectionPickerItemActive
-                              : ""
-                          }`}
-                          onClick={() => {
-                            setSelectedCollectionByRecipe((current) => ({
-                              ...current,
-                              [recipe.id]: collection.id,
-                            }));
-                            setOpenCollectionPickerRecipeId(null);
-                          }}
-                        >
-                          {collection.name}
-                        </button>
-                      ))}
-                    </div>
-                  ) : null}
-                </div>
-                <button
-                  type="button"
-                  className={styles.collectionAddButton}
-                  onClick={() => {
-                    setOpenCollectionPickerRecipeId(null);
-                    void handleAddToCollection(recipe.id);
-                  }}
-                  disabled={!selectedCollectionByRecipe[recipe.id] || busyCollectionRecipeId === recipe.id}
-                >
-                  {busyCollectionRecipeId === recipe.id ? t("saving") : t("addToCollection")}
-                </button>
+                <CollectionPicker recipeId={recipe.id} collections={collections} disabled={savedLoading || savingId !== null || busyCollectionRecipeIds.some((id) => id !== recipe.id)}
+                  onOpen={loadCollections} loading={collectionsLoading}
+                  onCollectionChange={(updated) => setCollections((prev) => [...prev.filter((item) => item.id !== updated.id), updated])}
+                  onBusyChange={(busy) => setBusyCollectionRecipeIds((prev) => busy ? [...prev, recipe.id] : prev.filter((id) => id !== recipe.id))}
+                  onAdded={() => setSavedIds((prev) => prev.includes(recipe.id) ? prev : [...prev, recipe.id])} />
               </div>
             ) : null}
           </article>

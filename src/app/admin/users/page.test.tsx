@@ -60,6 +60,7 @@ describe("super admin panel", () => {
     expect(screen.queryByRole("button", { name: "adminCommentsTab" })).not.toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "adminUsersTab" }));
     expect(await screen.findByText("superAdmin")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Admin User/ })).toHaveAttribute("href", "/profile/2");
     expect(screen.getByRole("button", { name: "removeAdmin" })).toBeDisabled();
     expect(getAdminComments).not.toHaveBeenCalled();
   });

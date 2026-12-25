@@ -539,7 +539,7 @@ export default function AdminUsersPage() {
 
                   return (
                     <article key={entry.id} className={`${pageStyles.card} ${styles.userRow}`}>
-                      <div className={styles.userInfo}>
+                      <Link href={`/profile/${entry.id}`} className={styles.userInfo}>
                         <h2 className={styles.userName}>
                           {entry.firstName} {entry.lastName}
                         </h2>
@@ -556,7 +556,7 @@ export default function AdminUsersPage() {
                         {isSelf ? (
                           <span className={styles.selfNote}>{t("cannotRecommendSelf")}</span>
                         ) : null}
-                      </div>
+                      </Link>
 
                       <div className={styles.actions}>
                         <button

@@ -57,6 +57,10 @@ export default function EditRecipePage() {
   const [linkUrl, setLinkUrl] = useState("");
   const [recipeTypes, setRecipeTypes] = useState<RecipeType[]>([]);
   const [selectedTypeIds, setSelectedTypeIds] = useState<string[]>([]);
+  const [typesLoading, setTypesLoading] = useState(false);
+  const [typesError, setTypesError] = useState("");
+  const selectedTypeIdsRef = useRef<string[]>([]);
+  const typesRequestRef = useRef(0);
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeColor, setNewTypeColor] = useState("#22C55E");
   const [stepsValue, setStepsValue] = useState("");
@@ -74,6 +78,8 @@ export default function EditRecipePage() {
           setMediaItems(data.media || []);
           setLinkItems(data.links || []);
           setSelectedTypeIds(data.types.map((type) => type.id));
+          selectedTypeIdsRef.current = data.types.map((type) => type.id);
+          setRecipeTypes(data.types);
           setStepsValue(data.steps.join("\n"));
         }
       })
@@ -95,25 +101,36 @@ export default function EditRecipePage() {
   }, [isLoggedIn, params.id, showApiError, t, token]);
 
   useEffect(() => {
-    let isMounted = true;
+    return () => { typesRequestRef.current += 1; };
+  }, [params.id]);
 
+  function loadRecipeTypes() {
+    const request = ++typesRequestRef.current;
+    setTypesLoading(true);
+    setTypesError("");
     getRecipeTypes()
       .then((types) => {
-        if (isMounted) {
-          setRecipeTypes(types);
-        }
+        if (request !== typesRequestRef.current) return;
+        setRecipeTypes((previous) => [
+          ...types,
+          ...previous.filter((type) =>
+            selectedTypeIdsRef.current.includes(type.id) && !types.some((item) => item.id === type.id)),
+        ]);
       })
       .catch((loadError) => {
-        if (isMounted) {
-          setError(loadError instanceof Error ? loadError.message : t("cannotLoadRecipeTypes"));
-          showApiError(loadError, t("cannotLoadRecipeTypes"));
-        }
+        if (request !== typesRequestRef.current) return;
+        setTypesError(loadError instanceof Error ? loadError.message : t("cannotLoadRecipeTypes"));
+        showApiError(loadError, t("cannotLoadRecipeTypes"));
+      })
+      .finally(() => {
+        if (request === typesRequestRef.current) setTypesLoading(false);
       });
+  }
 
-    return () => {
-      isMounted = false;
-    };
-  }, [showApiError, t]);
+  function changeSelectedTypes(ids: string[]) {
+    selectedTypeIdsRef.current = ids;
+    setSelectedTypeIds(ids);
+  }
 
   const canEdit = recipe && user && (user.isAdmin || recipe.createdBy === user.id);
 
@@ -302,8 +319,10 @@ export default function EditRecipePage() {
         },
         token,
       );
+      typesRequestRef.current += 1;
+      setTypesLoading(false);
       setRecipeTypes((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
-      setSelectedTypeIds((prev) => [...prev, created.id]);
+      changeSelectedTypes([...selectedTypeIdsRef.current, created.id]);
       setNewTypeName("");
       showSuccess(t("recipeTypeCreated"));
     } catch (typeError) {
@@ -416,13 +435,16 @@ export default function EditRecipePage() {
               id="typeIds"
               options={recipeTypes}
               selectedIds={selectedTypeIds}
-              onChangeAction={setSelectedTypeIds}
+              onChangeAction={changeSelectedTypes}
+              onOpen={loadRecipeTypes}
               placeholder={t("recipeTypePickerPlaceholder")}
               selectedCountLabelAction={(count) => t("recipeTypePickerSelectedCount", { count })}
               selectAllLabel={t("selectAllTypes")}
               clearLabel={t("clearTypes")}
-              emptyLabel={t("noRecipeTypesAvailable")}
+              emptyLabel={typesLoading ? t("loadingRecipeTypes") : t("noRecipeTypesAvailable")}
             />
+            {typesLoading && recipeTypes.length > 0 ? <p role="status">{t("loadingRecipeTypes")}</p> : null}
+            {typesError ? <p className={styles.error} role="alert">{typesError}</p> : null}
             <p className={styles.hint}>{t("recipeTypesHint")}</p>
           </div>
 
@@ -553,4 +575,3 @@ export default function EditRecipePage() {
     </>
   );
 }
-

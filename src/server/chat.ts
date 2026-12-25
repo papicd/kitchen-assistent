@@ -1,6 +1,7 @@
 import { Types } from 'mongoose';
 import { Message, User } from './models';
 import { HttpError } from './http';
+import { buildAccentInsensitivePattern } from './search-normalization';
 
 function objectId(id: string) {
   if (!/^[a-f\d]{24}$/i.test(id)) throw new HttpError(400, 'Nevažeći ID korisnika.');
@@ -25,6 +26,30 @@ function formatUser(u: { _id: unknown; firstName: string; lastName: string; user
 
 export async function executeChat(method: string, path: string[], query: URLSearchParams, body: Record<string, unknown>, userId: string) {
   const userOid = objectId(userId);
+  if (method === 'GET' && path.length === 1 && path[0] === 'recipients') {
+    const page = pagination(query.get('page'), 1);
+    const limit = pagination(query.get('limit'), 20, 50);
+    const skip = (page - 1) * limit;
+    if (!Number.isSafeInteger(skip)) throw new HttpError(400, 'Neispravna stranica ili limit');
+    const text = (query.get('query') ?? '').trim().replace(/\s+/g, ' ');
+    const pattern = buildAccentInsensitivePattern(text);
+    const filter = {
+      _id: { $ne: userOid },
+      ...(text ? {
+        $or: [
+          ...['firstName', 'lastName', 'username'].map(key => ({ [key]: { $regex: pattern, $options: 'i' } })),
+          { $expr: { $regexMatch: {
+            input: { $concat: [{ $ifNull: ['$firstName', ''] }, ' ', { $ifNull: ['$lastName', ''] }] },
+            regex: pattern,
+            options: 'i',
+          } } },
+        ],
+      } : {}),
+    };
+    const users = await User.find(filter).select('firstName lastName username avatarUrl')
+      .sort({ firstName: 1, lastName: 1, username: 1, _id: 1 }).skip(skip).limit(limit + 1).lean();
+    return { items: users.slice(0, limit).map(formatUser), hasMore: users.length > limit };
+  }
   if (method === 'POST' && path.length === 1 && path[0] === 'messages') {
     const recipient = objectId(typeof body.recipientId === 'string' ? body.recipientId : '');
     const text = typeof body.text === 'string' ? body.text.trim() : '';

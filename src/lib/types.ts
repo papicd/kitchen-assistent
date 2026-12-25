@@ -183,6 +183,11 @@ export type ChatUser = {
   avatarUrl?: string | null;
 };
 
+export type ChatRecipientsResponse = {
+  items: ChatUser[];
+  hasMore: boolean;
+};
+
 export type ChatConversation = {
   user: ChatUser;
   lastMessage: ChatMessage;

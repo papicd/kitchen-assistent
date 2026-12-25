@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@testing-library/dom";
 import userEvent from "@testing-library/user-event";
 import FindPage from "./page";
@@ -72,6 +72,53 @@ describe("find dish pantry", () => {
     resolveFirst([{ id: "1", name: "Crni luk" }]);
     expect(screen.queryByRole("option")).not.toBeInTheDocument();
     expect(screen.getByText("pantrySuggestionsError")).toBeInTheDocument();
+  });
+
+  it("cancels the debounce when closed and reloads the same query when reopened", async () => {
+    jest.useFakeTimers();
+    try {
+      render(<FindPage />);
+      const input = screen.getByRole("combobox");
+      fireEvent.focus(input);
+      fireEvent.change(input, { target: { value: "cr" } });
+      fireEvent.blur(input);
+      await act(async () => { jest.advanceTimersByTime(300); });
+      expect(searchIngredients).not.toHaveBeenCalled();
+      fireEvent.focus(input);
+      await act(async () => { jest.advanceTimersByTime(250); });
+      expect(searchIngredients).toHaveBeenCalledTimes(1);
+      expect(searchIngredients).toHaveBeenCalledWith("cr");
+      expect(screen.getByRole("option", { name: /Crni luk/ })).toBeInTheDocument();
+
+      fireEvent.keyDown(input, { key: "Escape" });
+      expect(input).toHaveAttribute("aria-expanded", "false");
+      fireEvent.keyDown(input, { key: "ArrowDown" });
+      expect(input).toHaveAttribute("aria-expanded", "true");
+      expect(screen.queryByRole("option")).not.toBeInTheDocument();
+      await act(async () => { jest.advanceTimersByTime(250); });
+      expect(searchIngredients).toHaveBeenCalledTimes(2);
+      expect(screen.getByRole("option", { name: /Crni luk/ })).toBeInTheDocument();
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  it("ignores an in-flight response after closing and reopens without stale options", async () => {
+    let resolveFirst!: (items: { id: string; name: string }[]) => void;
+    jest.mocked(searchIngredients)
+      .mockImplementationOnce(() => new Promise((resolve) => { resolveFirst = resolve; }))
+      .mockResolvedValueOnce([{ id: "2", name: "Fresh" }]);
+    render(<FindPage />);
+    const input = screen.getByRole("combobox");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "cr" } });
+    await waitFor(() => expect(searchIngredients).toHaveBeenCalledTimes(1));
+    fireEvent.blur(input);
+    await act(async () => resolveFirst([{ id: "1", name: "Stale" }]));
+    fireEvent.focus(input);
+    expect(screen.queryByRole("option")).not.toBeInTheDocument();
+    expect(await screen.findByRole("option", { name: /Fresh/ })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Stale/ })).not.toBeInTheDocument();
   });
 
   it("allows guests to find recipes by ingredient", async () => {

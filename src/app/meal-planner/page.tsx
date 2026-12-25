@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Dropdown } from "@/components/Dropdown";
 import { Icon } from "@/components/Icon";
 import { PageSpinner } from "@/components/PageSpinner";
 import { getRecipeCollections, getSavedRecipes } from "@/lib/api";
@@ -42,11 +43,13 @@ export default function MealPlannerPage() {
   const [error, setError] = useState("");
   const [collectionFilter, setCollectionFilter] = useState("all");
   const [searchInput, setSearchInput] = useState("");
+  const collectionRequest = useRef(0);
 
   useEffect(() => {
     if (!token || !isLoggedIn) {
       setSavedRecipes([]);
       setCollections([]);
+      setCollectionFilter("all");
       setLoading(false);
       return;
     }
@@ -54,18 +57,35 @@ export default function MealPlannerPage() {
     setLoading(true);
     setError("");
 
-    Promise.all([getSavedRecipes(token), getRecipeCollections(token)])
-      .then(([saved, collectionItems]) => {
+    let active = true;
+    const requestRef = collectionRequest;
+    getSavedRecipes(token)
+      .then((saved) => {
+        if (!active) return;
         setSavedRecipes(saved);
-        setCollections(collectionItems);
       })
       .catch((err) => {
+        if (!active) return;
         const message = err instanceof Error ? err.message : t("cannotLoadRecipe");
         setError(message);
         showApiError(err, t("cannotLoadRecipe"));
       })
-      .finally(() => setLoading(false));
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; requestRef.current++; };
   }, [isLoggedIn, showApiError, t, token]);
+
+  async function loadCollections() {
+    if (!token) return;
+    const request = ++collectionRequest.current;
+    try {
+      const items = await getRecipeCollections(token);
+      if (request !== collectionRequest.current) return;
+      setCollections(items);
+      setCollectionFilter((current) => current === "all" || items.some((item) => item.id === current) ? current : "all");
+    } catch (err) {
+      if (request === collectionRequest.current) showApiError(err, t("cannotLoadRecipe"));
+    }
+  }
 
   useEffect(() => {
     if (!user?.id || !isLoggedIn) {
@@ -337,15 +357,13 @@ export default function MealPlannerPage() {
         </div>
 
         <div className={styles.toolbarGrid}>
-          <label className={styles.filterField}>
+          <div className={styles.filterField}>
             <span>{t("mealPlannerCollectionFilter")}</span>
-            <select value={collectionFilter} onChange={(event) => setCollectionFilter(event.target.value)}>
-              <option value="all">{t("mealPlannerAllCollections")}</option>
-              {collections.map((collection) => (
-                <option key={collection.id} value={collection.id}>{collection.name}</option>
-              ))}
-            </select>
-          </label>
+            <Dropdown label={t("mealPlannerCollectionFilter")} placeholder={t("mealPlannerAllCollections")}
+              value={collectionFilter}
+              options={[{ value: "all", label: t("mealPlannerAllCollections") }, ...collections.map((collection) => ({ value: collection.id, label: collection.name }))]}
+              onChange={setCollectionFilter} onOpen={() => void loadCollections()} />
+          </div>
 
           <label className={styles.filterField}>
             <span>{t("mealPlannerSearchLabel")}</span>

@@ -534,6 +534,8 @@
   "optionalBadge": "Opciono",
   "reset": "Resetuj",
   "chatTitle": "Poruke",
+  "newMessage": "Nova poruka",
+  "retry": "Pokušaj ponovo",
   "chat": "Poruke",
   "chatDescription": "Direktne poruke sa ostalim korisnicima.",
   "chatNotAvailable": "Chat je dostupan nakon prijave",

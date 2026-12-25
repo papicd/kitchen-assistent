@@ -1,0 +1,92 @@
+.root {
+  position: relative;
+  flex-shrink: 0;
+  max-width: 100%;
+}
+
+.trigger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: var(--gradient-primary);
+  color: var(--white);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+
+  &:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
+}
+
+.panel {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 8px);
+  right: 0;
+  width: min(340px, calc(100vw - 32px));
+  box-sizing: border-box;
+  padding: 8px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  box-shadow: var(--shadow-lg);
+}
+
+.search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--muted);
+
+  &:focus-within { border-color: var(--primary-alpha-55); box-shadow: var(--shadow-focus); }
+
+  input {
+    width: 100%;
+    min-width: 0;
+    min-height: 40px;
+    padding: 0;
+    border: 0;
+    outline: 0;
+    background: transparent;
+    color: var(--foreground);
+    font: inherit;
+    font-size: 13px;
+  }
+}
+
+.list { max-height: 240px; overflow-y: auto; margin-top: 6px; }
+.option {
+  display: grid;
+  gap: 3px;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 650;
+  cursor: pointer;
+
+  small { color: var(--muted); font-size: 12px; font-weight: 500; }
+}
+.active { background: var(--accent-soft); }
+.status { margin: 0; padding: 12px 10px; color: var(--muted); font-size: 13px; }
+.status button, .more {
+  border: 0;
+  background: transparent;
+  color: var(--primary);
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+.more { width: 100%; padding: 10px; text-align: center; }
+
+@media (max-width: 900px) {
+  .panel { left: 0; right: auto; }
+}

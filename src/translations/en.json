@@ -533,6 +533,8 @@
   "requiredBadge": "Required",
   "optionalBadge": "Optional",
   "chatTitle": "Messages",
+  "newMessage": "New message",
+  "retry": "Retry",
   "chat": "Messages",
   "chatDescription": "Direct messages with other users.",
   "chatNotAvailable": "Chat is available after login",

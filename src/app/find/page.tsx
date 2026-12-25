@@ -3,16 +3,17 @@
 import Link from "next/link";
 import { FormEvent, KeyboardEvent, useEffect, useRef, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { CollectionPicker, usePickerCollections } from "@/components/CollectionPicker";
 import { PageSpinner } from "@/components/PageSpinner";
 import { RecipeTypeBadges } from "@/components/RecipeTypeBadges";
 import { StarRating } from "@/components/StarRating";
 import {
-  addRecipeToCollection, getRecipeCollections, getRecipeTypes, getSavedRecipes,
+  getRecipeTypes, getSavedRecipes,
   searchIngredients, searchRecipes, toggleSaveRecipe,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/useTranslation";
-import type { Ingredient, RecipeCollection, RecipeListItem, RecipeType } from "@/lib/types";
+import type { Ingredient, RecipeListItem, RecipeType } from "@/lib/types";
 import styles from "./page.module.scss";
 
 export default function FindPage() {
@@ -29,10 +30,10 @@ export default function FindPage() {
   const [recipes, setRecipes] = useState<RecipeListItem[]>([]);
   const [searchState, setSearchState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [savedIds, setSavedIds] = useState<string[]>([]);
+  const [savedLoading, setSavedLoading] = useState(true);
   const [savingId, setSavingId] = useState<string | null>(null);
-  const [collections, setCollections] = useState<RecipeCollection[]>([]);
-  const [selectedCollection, setSelectedCollection] = useState<Record<string, string>>({});
-  const [busyCollection, setBusyCollection] = useState<string | null>(null);
+  const { collections, setCollections, loadCollections, collectionsLoading, currentSession } = usePickerCollections(token, isLoggedIn);
+  const [busyCollectionRecipeIds, setBusyCollectionRecipeIds] = useState<string[]>([]);
   const searchId = useRef(0);
 
   useEffect(() => {
@@ -43,13 +44,23 @@ export default function FindPage() {
   }, [showApiError, t]);
 
   useEffect(() => {
+    setSavingId(null);
+    setBusyCollectionRecipeIds([]);
+  }, [token, isLoggedIn]);
+
+  useEffect(() => {
     let active = true;
     if (token && isLoggedIn) {
-      Promise.all([getSavedRecipes(token), getRecipeCollections(token)])
-        .then(([saved, items]) => {
-          if (active) { setSavedIds(saved.map((recipe) => recipe.id)); setCollections(items); }
+      setSavedLoading(true);
+      getSavedRecipes(token)
+        .then((saved) => {
+          if (active) setSavedIds(saved.map((recipe) => recipe.id));
         })
-        .catch((error) => { if (active) showApiError(error, t("searchFailed")); });
+        .catch((error) => { if (active) showApiError(error, t("searchFailed")); })
+        .finally(() => { if (active) setSavedLoading(false); });
+    } else {
+      setSavedIds([]);
+      setSavedLoading(false);
     }
     return () => { active = false; };
   }, [token, isLoggedIn, showApiError, t]);
@@ -57,7 +68,7 @@ export default function FindPage() {
   useEffect(() => {
     let active = true;
     const query = input.trim();
-    if (query.length < 2) return () => { active = false; };
+    if (!suggestionsOpen || query.length < 2) return () => { active = false; };
     const timeout = window.setTimeout(() => {
       setSuggestionState("loading");
       searchIngredients(query).then((items) => {
@@ -65,7 +76,7 @@ export default function FindPage() {
       }).catch(() => { if (active) { setSuggestions([]); setSuggestionState("error"); } });
     }, 250);
     return () => { active = false; window.clearTimeout(timeout); };
-  }, [input]);
+  }, [input, suggestionsOpen]);
 
   useEffect(() => {
     const id = ++searchId.current;
@@ -103,6 +114,14 @@ export default function FindPage() {
 
   function handleInputKeyDown(event: KeyboardEvent<HTMLInputElement>) {
     if (event.key === "Escape") { setSuggestionsOpen(false); setActiveSuggestion(-1); }
+    if ((event.key === "ArrowDown" || event.key === "ArrowUp") && !suggestionsOpen && input.trim().length >= 2) {
+      event.preventDefault();
+      setSuggestions([]);
+      setSuggestionState("idle");
+      setActiveSuggestion(-1);
+      setSuggestionsOpen(true);
+      return;
+    }
     if (event.key === "ArrowDown" && suggestionsOpen && suggestions.length) {
       event.preventDefault();
       setActiveSuggestion((current) => (current + 1) % suggestions.length);
@@ -124,25 +143,18 @@ export default function FindPage() {
 
   async function handleSave(id: string) {
     if (!token) return;
+    const valid = currentSession();
     setSavingId(id);
     try {
       const result = await toggleSaveRecipe(id, token);
+      if (!valid()) return;
       setSavedIds((current) => result.saved ? [...new Set([...current, id])] : current.filter((item) => item !== id));
+      if (!result.saved) {
+        setCollections((prev) => prev.map((collection) => ({ ...collection, recipeIds: collection.recipeIds.filter((recipeId) => recipeId !== id) })));
+      }
       showSuccess(t(result.saved ? "recipeSavedToCollection" : "recipeRemovedFromCollection"));
-    } catch (error) { showApiError(error, t("saveFailed")); }
-    finally { setSavingId(null); }
-  }
-
-  async function handleCollection(id: string) {
-    if (!token || !selectedCollection[id]) return;
-    setBusyCollection(id);
-    try {
-      const updated = await addRecipeToCollection(selectedCollection[id], id, token);
-      setCollections((current) => current.map((item) => item.id === updated.id ? updated : item));
-      setSavedIds((current) => [...new Set([...current, id])]);
-      showSuccess(t("recipeAddedToNamedCollection", { name: updated.name }));
-    } catch (error) { showApiError(error, t("collectionAddRecipeFailed")); }
-    finally { setBusyCollection(null); }
+    } catch (error) { if (valid()) showApiError(error, t("saveFailed")); }
+    finally { if (valid()) setSavingId(null); }
   }
 
   const hasCriteria = ingredients.length > 0 || selectedTypes.length > 0;
@@ -173,7 +185,7 @@ export default function FindPage() {
               <input id="ingredient-search" value={input} placeholder={t("pantryPlaceholder")} autoComplete="off"
                 role="combobox" aria-autocomplete="list" aria-expanded={dropdownOpen} aria-controls="ingredient-suggestions"
                 aria-activedescendant={dropdownOpen && activeSuggestion >= 0 ? `ingredient-option-${activeSuggestion}` : undefined}
-                onFocus={() => setSuggestionsOpen(true)}
+                onFocus={() => { setSuggestions([]); setSuggestionState("idle"); setActiveSuggestion(-1); setSuggestionsOpen(true); }}
                 onBlur={() => setSuggestionsOpen(false)}
                 onKeyDown={handleInputKeyDown}
                 onChange={(event) => {
@@ -240,16 +252,17 @@ export default function FindPage() {
                   </div>
                 </Link>
                 <div className={styles.cardFooter}><Link href={`/profile/${recipe.author.id}`}>@{recipe.author.username}</Link>
-                  {isLoggedIn ? <button type="button" aria-pressed={savedIds.includes(recipe.id)} disabled={savingId === recipe.id} onClick={() => void handleSave(recipe.id)}>
+                  {isLoggedIn ? <button type="button" aria-pressed={savedIds.includes(recipe.id)} disabled={savedLoading || collectionsLoading || savingId !== null || busyCollectionRecipeIds.length > 0} onClick={() => void handleSave(recipe.id)}>
                     <Icon name="bookmark" size={16} /> {savingId === recipe.id ? "..." : t(savedIds.includes(recipe.id) ? "saved" : "save")}
                   </button> : null}
                 </div>
-                {collections.length ? <div className={styles.collectionRow}><select aria-label={t("chooseCollection")} value={selectedCollection[recipe.id] ?? ""}
-                  onChange={(event) => setSelectedCollection((current) => ({ ...current, [recipe.id]: event.target.value }))}>
-                  <option value="">{t("chooseCollection")}</option>{collections.map((collection) => <option key={collection.id} value={collection.id}>{collection.name}</option>)}
-                </select><button type="button" disabled={!selectedCollection[recipe.id] || busyCollection === recipe.id} onClick={() => void handleCollection(recipe.id)}>
-                  {busyCollection === recipe.id ? t("saving") : t("addToCollection")}
-                </button></div> : null}
+                {isLoggedIn ? <div className={styles.collectionRow}>
+                  <CollectionPicker recipeId={recipe.id} collections={collections} disabled={savedLoading || savingId !== null || busyCollectionRecipeIds.some((id) => id !== recipe.id)}
+                    onOpen={loadCollections} loading={collectionsLoading}
+                    onBusyChange={(busy) => setBusyCollectionRecipeIds((prev) => busy ? [...prev, recipe.id] : prev.filter((id) => id !== recipe.id))}
+                    onCollectionChange={(updated) => setCollections((prev) => [...prev.filter((item) => item.id !== updated.id), updated])}
+                    onAdded={() => setSavedIds((prev) => [...new Set([...prev, recipe.id])])} />
+                </div> : null}
               </article>;
             })}
           </div> : null}
