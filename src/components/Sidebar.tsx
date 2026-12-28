@@ -152,6 +152,7 @@ export function Sidebar() {
       items: [
         { href: "/", label: t("home"), icon: "home" },
         { href: "/recipes", label: t("recipes"), icon: "book" },
+        { href: "/user-recipes", label: t("userRecipes"), icon: "book" },
         { href: "/find", label: t("findByIngredients"), icon: "search" },
       ],
     },
@@ -181,7 +182,10 @@ export function Sidebar() {
           {
             id: "admin",
             title: t("navAdmin"),
-            items: [{ href: "/admin/users", label: t("adminPanel"), icon: "shield" as const }],
+            items: [
+              { href: "/admin/users", label: t("adminPanel"), icon: "shield" as const },
+              { href: "/admin/ingredients", label: t("ingredients"), icon: "shield" as const },
+            ],
           },
         ]
       : []),

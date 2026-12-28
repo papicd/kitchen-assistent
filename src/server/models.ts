@@ -69,23 +69,51 @@ const recipeTypeSchema = new Schema({
   color: { type: String, required: true, trim: true, minlength: 4, maxlength: 7 },
 }, options);
 
-const ingredientSchema = new Schema({
-  name: { type: String, required: true, trim: true },
+const ingredientTypeSchema = new Schema({
+  name: { type: String, required: true, trim: true, maxlength: 80 },
   normalizedName: { type: String, required: true, unique: true },
 }, options);
 
+const measurementUnitSchema = new Schema({
+  name: { type: String, required: true, trim: true, maxlength: 80 },
+  normalizedName: { type: String, required: true, unique: true },
+  symbol: { type: String, trim: true, default: '' },
+}, options);
+
+const ingredientSchema = new Schema({
+  name: { type: String, required: true, trim: true },
+  normalizedName: { type: String, required: true, unique: true },
+  otherNames: { type: [{ type: String, trim: true }], default: [] },
+  variant: { type: String, trim: true, default: null },
+  typeId: { type: objectId, ref: 'IngredientType', default: null },
+}, options);
+
+const ingredientReviewSchema = new Schema({
+  recipeId: { type: objectId, ref: 'Recipe', required: true },
+  recipeTitle: { type: String, required: true, trim: true },
+  rawText: { type: String, required: true },
+  normalizedRawText: { type: String, required: true, trim: true },
+  submittedBy: { type: objectId, ref: 'User', required: true },
+  status: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending' },
+  reviewedBy: { type: objectId, ref: 'User', default: null },
+  ingredientId: { type: objectId, ref: 'Ingredient', default: null },
+}, options);
+ingredientReviewSchema.index({ recipeId: 1, normalizedRawText: 1 }, { unique: true });
+
 const notificationSchema = new Schema({
   userId: { type: objectId, ref: 'User', required: true, index: true },
-  type: { type: String, enum: ['comment', 'followed_author_post', 'follow', 'recipe_rated', 'recipe_saved', 'saved_recipe_updated'], required: true },
+  type: { type: String, enum: ['comment', 'followed_author_post', 'follow', 'recipe_rated', 'recipe_saved', 'saved_recipe_updated', 'ingredient_review'], required: true },
   actorUserId: { type: objectId, ref: 'User', required: true },
   recipeId: { type: objectId, ref: 'Recipe', default: null },
   recipeTitle: { type: String, trim: true, default: '' },
   commentText: { type: String, trim: true, default: '' },
   ratingValue: { type: Number, default: null },
+  ingredientReviewId: { type: objectId, ref: 'IngredientReview' },
   isRead: { type: Boolean, default: false },
   readAt: { type: Date, default: null },
 }, options);
 notificationSchema.index({ userId: 1, createdAt: -1 });
+notificationSchema.index({ userId: 1, ingredientReviewId: 1 }, { unique: true, partialFilterExpression: { ingredientReviewId: { $type: 'objectId' } } });
 
 const messageSchema = new Schema({
   senderId: { type: objectId, ref: 'User', required: true, index: true },
@@ -107,7 +135,10 @@ const auditLogSchema = new Schema({
 export const User = (mongoose.models.User ?? mongoose.model('User', userSchema)) as Model<InferSchemaType<typeof userSchema>>;
 export const Recipe = (mongoose.models.Recipe ?? mongoose.model('Recipe', recipeSchema)) as Model<InferSchemaType<typeof recipeSchema>>;
 export const RecipeType = (mongoose.models.RecipeType ?? mongoose.model('RecipeType', recipeTypeSchema)) as Model<InferSchemaType<typeof recipeTypeSchema>>;
+export const IngredientType = (mongoose.models.IngredientType ?? mongoose.model('IngredientType', ingredientTypeSchema)) as Model<InferSchemaType<typeof ingredientTypeSchema>>;
+export const MeasurementUnit = (mongoose.models.MeasurementUnit ?? mongoose.model('MeasurementUnit', measurementUnitSchema)) as Model<InferSchemaType<typeof measurementUnitSchema>>;
 export const Ingredient = (mongoose.models.Ingredient ?? mongoose.model('Ingredient', ingredientSchema)) as Model<InferSchemaType<typeof ingredientSchema>>;
+export const IngredientReview = (mongoose.models.IngredientReview ?? mongoose.model('IngredientReview', ingredientReviewSchema)) as Model<InferSchemaType<typeof ingredientReviewSchema>>;
 export const Notification = (mongoose.models.Notification ?? mongoose.model('Notification', notificationSchema)) as Model<InferSchemaType<typeof notificationSchema>>;
 export const Message = (mongoose.models.Message ?? mongoose.model('Message', messageSchema)) as Model<InferSchemaType<typeof messageSchema>>;
 export const AuditLog = (mongoose.models.AuditLog ?? mongoose.model('AuditLog', auditLogSchema)) as Model<InferSchemaType<typeof auditLogSchema>>;

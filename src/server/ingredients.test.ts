@@ -7,21 +7,20 @@ import { Ingredient } from './models';
 jest.mock('./db', () => ({ connectDB: jest.fn() }));
 jest.mock('./models', () => ({ Ingredient: { find: jest.fn() }, User: {} }));
 
-type Row = { _id: string; name: string; normalizedName: string };
+type Row = { _id: string; name: string; normalizedName: string; variant?: string; otherNames?: string[] };
 
 function mockIngredients(rows: Row[]) {
-  jest.mocked(Ingredient.find).mockImplementation(((filter: { name: { $regex: string; $options: string } }) => {
-    const regex = new RegExp(filter.name.$regex, filter.name.$options);
-    const matches = rows.filter((row) => regex.test(row.name))
-      .sort((a, b) => a.normalizedName < b.normalizedName ? -1 : a.normalizedName > b.normalizedName ? 1 : a._id.localeCompare(b._id));
-    return {
-      select: () => ({
-        sort: () => ({
-          limit: (limit: number) => ({ lean: async () => matches.slice(0, limit) }),
+  jest.mocked(Ingredient.find).mockImplementation((() => ({
+    select: () => ({
+      lean: () => ({
+        cursor: () => ({
+          async *[Symbol.asyncIterator]() {
+            yield* rows;
+          },
         }),
       }),
-    };
-  }) as never);
+    }),
+  })) as never);
 }
 
 function request(query = '') {
@@ -84,6 +83,78 @@ describe('ingredient suggestions', () => {
     mockIngredients([]);
     response = await GET(request('?q=flour'));
     expect(await response.json()).toEqual([]);
+  });
+
+  it('finds and displays ingredient variants', async () => {
+    mockIngredients([{ _id: '1', name: 'Piletina', variant: 'batak', normalizedName: 'piletina batak' }]);
+    expect(await (await GET(request('?q=bat'))).json()).toEqual([{ id: '1', name: 'Piletina batak' }]);
+    expect(await (await GET(request('?q=piletina%20ba'))).json()).toEqual([{ id: '1', name: 'Piletina batak' }]);
+  });
+
+  it('searches stored ekavian and ijekavian aliases, including accent and dj folding', async () => {
+    mockIngredients([
+      { _id: '1', name: 'Vrhnje', normalizedName: 'vrhnje', otherNames: ['pavlaka', 'mliječno vrhnje'] },
+      { _id: '2', name: 'Sir', normalizedName: 'sir', otherNames: ['svježi sir', 'đakovački'] },
+      { _id: '3', name: 'Jaje', normalizedName: 'jaje' },
+    ]);
+    for (const [query, expected] of [
+      ['pavlaka', { id: '1', name: 'Vrhnje' }],
+      ['mlijecno', { id: '1', name: 'Vrhnje' }],
+      ['svjezi', { id: '2', name: 'Sir' }],
+      ['djakovacki', { id: '2', name: 'Sir' }],
+    ] as const) {
+      expect(await (await GET(request(`?q=${query}`))).json()).toContainEqual(expected);
+    }
+  });
+
+  it('suggests likely typos near the start, including two edits and both milk spellings', async () => {
+    mockIngredients([
+      { _id: '1', name: 'Mleko', normalizedName: 'mleko' },
+      { _id: '2', name: 'Mlijeko', normalizedName: 'mlijeko' },
+      { _id: '3', name: 'Paprika', normalizedName: 'paprika' },
+      { _id: '4', name: 'Paradajz', normalizedName: 'paradajz' },
+      { _id: '5', name: 'Duma', normalizedName: 'duma' },
+    ]);
+    expect(await (await GET(request('?q=leko'))).json()).toEqual([
+      { id: '1', name: 'Mleko' }, { id: '2', name: 'Mlijeko' },
+    ]);
+    expect(await (await GET(request('?q=xaprika'))).json()).toContainEqual({ id: '3', name: 'Paprika' });
+    expect(await (await GET(request('?q=xxprika'))).json()).toContainEqual({ id: '3', name: 'Paprika' });
+    expect(await (await GET(request('?q=ppr'))).json()).toEqual([]);
+    expect(await (await GET(request('?q=pp'))).json()).toEqual([]);
+    expect(await (await GET(request('?q=%C4%91um'))).json()).toEqual([]);
+  });
+
+  it('ranks exact and prefix matches before substrings and typos, then limits the ranked results', async () => {
+    mockIngredients([
+      { _id: '1', name: 'Alfa mleko', normalizedName: 'alfa mleko' },
+      { _id: '2', name: 'Mleka', normalizedName: 'a mleka' },
+      { _id: '3', name: 'Mleko u prahu', normalizedName: 'mleko u prahu' },
+      { _id: '4', name: 'Mleko', normalizedName: 'z mleko' },
+      { _id: '5', name: 'Mleko drugo', normalizedName: 'mleko drugo' },
+      { _id: '6', name: 'Mleko treće', normalizedName: 'mleko drugo' },
+    ]);
+    const response = await GET(request('?q=mleko&limit=4'));
+    expect(await response.json()).toEqual([
+      { id: '4', name: 'Mleko' },
+      { id: '5', name: 'Mleko drugo' },
+      { id: '6', name: 'Mleko treće' },
+      { id: '3', name: 'Mleko u prahu' },
+    ]);
+    const all = await (await GET(request('?q=mleko'))).json();
+    expect(all.slice(-2)).toEqual([{ id: '1', name: 'Alfa mleko' }, { id: '2', name: 'Mleka' }]);
+  });
+
+  it('ranks aliases and searches the whole catalog before limiting', async () => {
+    mockIngredients([
+      ...Array.from({ length: 500 }, (_, i) => ({
+        _id: String(i), name: `Mleko ${i}`, normalizedName: `mleko ${String(i).padStart(3, '0')}`,
+      })),
+      { _id: 'last', name: 'Mlijeko', normalizedName: 'mlijeko', otherNames: ['mleko'] },
+    ]);
+    expect(await (await GET(request('?q=mleko&limit=1'))).json()).toEqual([
+      { id: 'last', name: 'Mlijeko' },
+    ]);
   });
 
   it('applies default, maximum and minimum limits and rejects malformed parameters', async () => {

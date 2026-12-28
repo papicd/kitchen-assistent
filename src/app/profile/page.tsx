@@ -215,6 +215,9 @@ export default function ProfilePage() {
   }
 
   function getNotificationTitle(notification: UserNotification) {
+    if (notification.type === "ingredient_review") {
+      return t("notificationIngredientReviewTitle");
+    }
     if (notification.type === "comment") {
       return t("notificationCommentTitle");
     }
@@ -494,6 +497,9 @@ export default function ProfilePage() {
                       </p>
                       {notification.commentText ? (
                         <p>{notification.commentText}</p>
+                      ) : null}
+                      {notification.type === "ingredient_review" ? (
+                        <Link href="/admin/ingredients">{t("ingredientReviewTitle")}</Link>
                       ) : null}
                       <p className={styles.smallMuted}>
                         {new Date(notification.createdAt).toLocaleString()}

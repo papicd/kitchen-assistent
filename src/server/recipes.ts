@@ -1,7 +1,8 @@
 import { Types } from 'mongoose';
-import { AuditLog, Notification, Recipe, RecipeType, User } from './models';
+import { AuditLog, Ingredient, Notification, Recipe, RecipeType, User } from './models';
 import { HttpError } from './http';
 import { buildAccentInsensitivePattern, normalizeSearchText } from './search-normalization';
+import { processRecipeIngredients } from './ingredient-catalog';
 
 type Auth = { id: string; isAdmin: boolean };
 type Body = Record<string, unknown>;
@@ -145,6 +146,21 @@ async function notify(userIds: string[], actor: string, type: 'comment' | 'follo
   })));
 }
 
+async function processIngredientsAfterSave(input: {
+  recipeId: string;
+  recipeTitle: string;
+  actorUserId: string;
+  ingredients: string[];
+}) {
+  try {
+    await processRecipeIngredients(input);
+    return false;
+  } catch (error) {
+    console.error('Failed to process recipe ingredients:', error);
+    return true;
+  }
+}
+
 function minutes(value: string) {
   const normalized = (value ?? '').toLowerCase();
   const hours = normalized.match(/(\d+)\s*(h|hr|hour|hours|sat|sata)/i);
@@ -153,23 +169,58 @@ function minutes(value: string) {
   return Number(hours?.[1] ?? 0) * 60 + Number(mins?.[1] ?? 0);
 }
 function queryTypes(params: URLSearchParams) { return typeIds((params.get('typeIds') ?? '').split(',')); }
-function groceryScore(recipe: RecipeItem, groceryTerms: string[]) {
-  const ingredients = (recipe.ingredients ?? []).map(normalizeSearchText);
-  return groceryTerms.reduce((sum, term) => sum + (ingredients.some((v) => v.includes(normalizeSearchText(term))) ? 1 : 0), 0);
-}
-const groceryClause = (term: string) => ({ $or: [{ ingredients: pattern(term) }, { title: pattern(term) }, { description: pattern(term) }] });
+type GroceryTerm = { text: string; names: string[] };
 
-async function browse(params: URLSearchParams) {
+async function resolveGroceries(groceryTerms: string[]): Promise<GroceryTerm[]> {
+  const resolved = await Promise.all(groceryTerms.map(async (term, index) => {
+    // Bound catalog work without changing the existing behavior for excess or long terms.
+    if (index >= 32 || term.length > 128) return { text: term, names: [term] };
+    const identity = normalizeSearchText(term.trim());
+    const exact = new RegExp(`^${buildAccentInsensitivePattern(identity)}$`, 'i');
+    const rows = await Ingredient.find({ $or: [
+      { normalizedName: exact },
+      { name: exact, variant: { $in: [null, ''] } },
+      { otherNames: exact },
+    ] }).select('name variant otherNames').limit(2).lean();
+    if (rows.length !== 1) return { text: term, names: [term] };
+    const row = rows[0];
+    const canonical = [row.name, row.variant].filter(Boolean).join(' ');
+    const names = [canonical, ...(Array.isArray(row.otherNames) ? row.otherNames : [])]
+      .filter((name): name is string => typeof name === 'string' && Boolean(name.trim()));
+    if (names.length > 64 || names.some((name) => name.length > 128)) return { text: term, names: [term] };
+    if (!names.some((name) => normalizeSearchText(name.trim()) === identity)) return { text: term, names: [term] };
+    return { text: term, names: [...new Set([term, ...names])] };
+  }));
+  return resolved;
+}
+
+function groceryScore(recipe: RecipeItem, groceryTerms: GroceryTerm[]) {
+  const ingredients = (recipe.ingredients ?? []).map(normalizeSearchText);
+  return groceryTerms.reduce((sum, term) => sum + (term.names.some((name) =>
+    ingredients.some((v) => v.includes(normalizeSearchText(name)))) ? 1 : 0), 0);
+}
+const groceryAlternatives = (term: GroceryTerm) => [
+  ...term.names.map((name) => ({ ingredients: pattern(name) })),
+  { title: pattern(term.text) }, { description: pattern(term.text) },
+];
+const groceryClause = (term: GroceryTerm) => ({ $or: groceryAlternatives(term) });
+
+async function browse(params: URLSearchParams, excludeAdmin = false) {
   const query = (params.get('query') ?? '').trim();
   const groceries = terms(params.get('groceries') ?? '');
+  const resolvedGroceries = await resolveGroceries(groceries);
   const ids = queryTypes(params);
   const clauses: Record<string, unknown>[] = [];
   if (query) clauses.push({ title: pattern(query) });
-  clauses.push(...groceries.map(groceryClause));
+  clauses.push(...resolvedGroceries.map(groceryClause));
   if (ids.length) clauses.push({ typeIds: { $in: ids } });
   const filter: Record<string, unknown> = {};
   if (clauses.length) filter.$and = clauses;
   if (params.get('recommendedOnly') === 'true') filter.postedByRecommendedUser = true;
+  if (excludeAdmin) {
+    const admins = await User.find({ username: 'admin' }).select('_id').lean();
+    filter.createdBy = { $nin: admins.map((admin) => idOf(String(admin._id))) };
+  }
   const rawRating = parseFloat(params.get('minRating') ?? '');
   const minRating = Number.isFinite(rawRating) ? Math.min(5, Number(rawRating.toFixed(1))) : 0;
   if (minRating > 0) filter.$expr = { $gte: [{ $ifNull: [{ $avg: '$ratings.value' }, 0] }, minRating] };
@@ -190,7 +241,7 @@ async function browse(params: URLSearchParams) {
   }
   const recipes = await queryRecipes(filter);
   const prepared = recipes.filter((r) => max === undefined || (minutes(r.preparationTime) !== null && minutes(r.preparationTime)! <= max))
-    .map((r) => ({ ...listItem(r), matchedGroceries: groceries.length ? groceryScore(r, groceries) : undefined,
+    .map((r) => ({ ...listItem(r), matchedGroceries: groceries.length ? groceryScore(r, resolvedGroceries) : undefined,
       createdAtMs: r.createdAt instanceof Date ? r.createdAt.getTime() : 0, preparationMinutes: minutes(r.preparationTime) }));
   prepared.sort((a, b) => {
     if (sort === 'rating') return b.averageRating - a.averageRating || b.ratingsCount - a.ratingsCount;
@@ -215,13 +266,12 @@ async function search(params: URLSearchParams) {
     : terms(params.get('q') ?? '');
   const ids = queryTypes(params);
   if (!groceryTerms.length && !ids.length) return [];
+  const resolvedGroceries = await resolveGroceries(groceryTerms);
   const clauses: Record<string, unknown>[] = [];
-  if (groceryTerms.length) clauses.push({ $or: groceryTerms.flatMap((term) => {
-    const p = pattern(term); return [{ ingredients: p }, { title: p }, { description: p }];
-  }) });
+  if (groceryTerms.length) clauses.push({ $or: resolvedGroceries.flatMap(groceryAlternatives) });
   if (ids.length) clauses.push({ typeIds: { $in: ids } });
   const recipes = await queryRecipes(clauses.length > 1 ? { $and: clauses } : clauses[0]);
-  return attachAuthors(recipes.map((r) => ({ ...listItem(r), matchedGroceries: groceryScore(r, groceryTerms) }))
+  return attachAuthors(recipes.map((r) => ({ ...listItem(r), matchedGroceries: groceryScore(r, resolvedGroceries) }))
     .sort((a, b) => b.matchedGroceries - a.matchedGroceries));
 }
 
@@ -262,6 +312,7 @@ export async function executeRecipes(method: string, path: string[], params: URL
   const [first, second] = path;
   if (method === 'GET' && !first) return attachAuthors((await queryRecipes({})).map((r) => listItem(r)));
   if (method === 'GET' && first === 'browse' && path.length === 1) return browse(params);
+  if (method === 'GET' && first === 'user-recipes' && path.length === 1) return browse(params, true);
   if (method === 'GET' && first === 'types' && path.length === 1) return (await RecipeType.find().sort({ name: 1 }).lean()).map(typeOutput);
   if (method === 'GET' && first === 'search' && path.length === 1) return search(params);
   if (method === 'GET' && first === 'by-user' && path.length === 2) return attachAuthors((await queryRecipes({ createdBy: idOf(second) })).map((r) => listItem(r)));
@@ -282,9 +333,13 @@ export async function executeRecipes(method: string, path: string[], params: URL
     const fields = await recipeFields(body);
     const author = await User.findById(idOf(auth!.id)).lean();
     const recipe = await Recipe.create({ ...fields, createdBy: idOf(auth!.id), postedByRecommendedUser: Boolean(author?.isRecommended) });
+    const ingredientProcessingFailed = await processIngredientsAfterSave({
+      recipeId: String(recipe._id), recipeTitle: recipe.title, actorUserId: auth!.id, ingredients: recipe.ingredients,
+    });
     const followers = await User.find({ following: idOf(auth!.id) }).select('_id').lean();
     await notify(followers.map((u) => String(u._id)), auth!.id, 'followed_author_post', { id: String(recipe._id), title: recipe.title });
-    return details(String(recipe._id), auth!.id);
+    const result = await details(String(recipe._id), auth!.id);
+    return ingredientProcessingFailed ? { ...result, ingredientProcessingFailed: true } : result;
   }
   if (!first || path.length > 2) throw new HttpError(404, 'Not Found');
   const recipeId = idOf(first);
@@ -295,9 +350,13 @@ export async function executeRecipes(method: string, path: string[], params: URL
     if (!auth!.isAdmin && String(recipe.createdBy) !== auth!.id) throw new HttpError(403, 'Nemate dozvolu za izmenu ovog recepta');
     const updated = await Recipe.findByIdAndUpdate(recipeId, await recipeFields(body), { returnDocument: 'after' });
     if (!updated) throw missingRecipe();
+    const ingredientProcessingFailed = await processIngredientsAfterSave({
+      recipeId: String(updated._id), recipeTitle: updated.title, actorUserId: auth!.id, ingredients: updated.ingredients,
+    });
     const users = await User.find({ savedRecipes: recipeId }).select('_id').lean();
     await notify(users.map((u) => String(u._id)), auth!.id, 'saved_recipe_updated', { id: first, title: updated.title });
-    return details(first, auth!.id);
+    const result = await details(first, auth!.id);
+    return ingredientProcessingFailed ? { ...result, ingredientProcessingFailed: true } : result;
   }
   if (method === 'DELETE' && path.length === 1) {
     const recipe = await Recipe.findById(recipeId);

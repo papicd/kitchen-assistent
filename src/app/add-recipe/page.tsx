@@ -15,6 +15,7 @@ import {
   useState,
 } from "react";
 import { Icon, IconName } from "../../components/Icon";
+import { IngredientAutocomplete } from "../../components/IngredientAutocomplete";
 import { RecipeTypeBadges } from "../../components/RecipeTypeBadges";
 import { RecipeTypeMultiSelect } from "../../components/RecipeTypeMultiSelect";
 import { SuccessDialog } from "../../components/SuccessDialog";
@@ -600,7 +601,11 @@ export default function AddRecipePage() {
       );
 
       resetForm();
-      showSuccess(t("recipeSaved"));
+      if (created.ingredientProcessingFailed) {
+        showApiError(new Error(t("ingredientProcessingFailed")));
+      } else {
+        showSuccess(t("recipeSaved"));
+      }
       setCreatedRecipeId(created?.id ?? "");
     } catch (createError) {
       showApiError(createError, t("recipeNotSaved"));
@@ -731,19 +736,18 @@ export default function AddRecipePage() {
                       className={`${styles.ingredientBullet} ${row.value.trim() ? "" : styles.ingredientBulletEmpty}`}
                       aria-hidden="true"
                     />
-                    <input
-                      ref={(element) => {
+                    <IngredientAutocomplete
+                      inputRef={(element) => {
                         if (element) ingredientRefs.current.set(row.id, element);
                         else ingredientRefs.current.delete(row.id);
                       }}
                       className={styles.rowInput}
                       value={row.value}
-                      onChange={(event) => changeRow("ingredient", row.id, event.target.value)}
+                      onChange={(value) => changeRow("ingredient", row.id, value)}
                       onKeyDown={(event) => handleRowKeyDown("ingredient", row, event)}
                       onPaste={(event) => handleRowPaste("ingredient", row, event)}
                       placeholder={index === 0 ? t("addRecipeIngredientPlaceholder") : ""}
-                      aria-label={t("addRecipeIngredientLabel", { number: index + 1 })}
-                      autoComplete="off"
+                      label={t("addRecipeIngredientLabel", { number: index + 1 })}
                     />
                     <button
                       type="button"

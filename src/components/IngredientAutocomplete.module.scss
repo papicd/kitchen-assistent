@@ -1,0 +1,19 @@
+.root { position: relative; flex: 1; min-width: 0; }
+.input { width: 100%; box-sizing: border-box; }
+.panel {
+  position: absolute;
+  z-index: 80;
+  top: calc(100% + 4px);
+  left: 0;
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-md);
+  background: var(--white);
+  box-shadow: var(--shadow-lg);
+}
+.list { max-height: 240px; overflow-y: auto; margin: 0; padding: 4px; list-style: none; }
+.option { padding: 9px 10px; border-radius: var(--radius-sm); cursor: pointer; }
+.active { background: var(--accent-soft); }
+.status { margin: 0; padding: 10px; color: var(--muted); font-size: 13px; }
+.status button { border: 0; background: transparent; color: var(--primary); font: inherit; font-weight: 700; cursor: pointer; }

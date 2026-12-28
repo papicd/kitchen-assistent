@@ -96,7 +96,7 @@ describe('TheMealDB importer', () => {
     expect(await saveIngredients(collection, [{ name: '  C\u030CILI  ' }])).toEqual([id]);
     expect(collection.updateOne).toHaveBeenCalledWith(
       { normalizedName: 'čili' },
-      { $setOnInsert: { name: 'ČILI', normalizedName: 'čili', createdAt: expect.any(Date), updatedAt: expect.any(Date) } },
+      { $setOnInsert: { name: 'ČILI', normalizedName: 'čili', otherNames: [], createdAt: expect.any(Date), updatedAt: expect.any(Date) } },
       { upsert: true },
     );
   });

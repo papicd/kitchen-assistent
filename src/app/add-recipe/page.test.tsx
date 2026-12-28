@@ -1,11 +1,11 @@
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import { waitFor } from "@testing-library/dom";
 import AddRecipePage from "./page";
-import { getRecipeTypes } from "@/lib/api";
+import { getRecipeTypes, searchIngredients } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 jest.mock("next/navigation", () => ({ useRouter: () => ({ push: jest.fn() }) }));
-jest.mock("@/lib/api", () => ({ createRecipe: jest.fn(), getRecipeTypes: jest.fn() }));
+jest.mock("@/lib/api", () => ({ createRecipe: jest.fn(), getRecipeTypes: jest.fn(), searchIngredients: jest.fn() }));
 jest.mock("@/lib/auth", () => ({ useAuth: jest.fn() }));
 jest.mock("@/lib/useTranslation", () => ({ useTranslation: () => ({ t: translate }) }));
 
@@ -64,4 +64,17 @@ it("ignores failures after unmounting", async () => {
   unmount();
   await act(async () => { rejectRequest(new Error("late failure")); });
   expect(showApiError).not.toHaveBeenCalled();
+});
+
+it("completes an ingredient without inserting a row on selection", async () => {
+  jest.mocked(searchIngredients).mockResolvedValue([{ id: "1", name: "brašno" }]);
+  render(<AddRecipePage />);
+  const input = screen.getByRole("combobox", { name: "addRecipeIngredientLabel" });
+  fireEvent.focus(input);
+  fireEvent.change(input, { target: { value: "200 g bra" } });
+  await screen.findByRole("option", { name: "brašno" });
+  fireEvent.keyDown(input, { key: "ArrowDown" });
+  fireEvent.keyDown(input, { key: "Enter" });
+  expect(input).toHaveValue("200 g brašno");
+  expect(screen.getAllByRole("combobox", { name: "addRecipeIngredientLabel" })).toHaveLength(1);
 });

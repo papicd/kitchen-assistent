@@ -72,6 +72,7 @@ export default function NotificationsPage() {
   }
 
   function getNotificationTitle(notification: UserNotification) {
+    if (notification.type === "ingredient_review") return t("notificationIngredientReviewTitle");
     if (notification.type === "comment") return t("notificationCommentTitle");
     if (notification.type === "followed_author_post") return t("notificationFollowedPostTitle");
     if (notification.type === "follow") return t("notificationFollowTitle");
@@ -134,6 +135,9 @@ export default function NotificationsPage() {
                   />
                   <div>
                     <strong>{getNotificationTitle(notification)}</strong>
+                    {notification.type === "ingredient_review" ? (
+                      <p><Link href="/admin/ingredients">{t("ingredientReviewTitle")}</Link></p>
+                    ) : null}
                     <p className={styles.smallMuted}>
                       @{notification.actor.username}
                       {notification.recipe ? ` · ${notification.recipe.title}` : ""}

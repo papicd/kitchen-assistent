@@ -1,7 +1,35 @@
 /** @jest-environment node */
 
 import { Types } from 'mongoose';
-import { Ingredient, Recipe } from './models';
+import { Ingredient, IngredientType, MeasurementUnit, Recipe } from './models';
+
+describe('ingredient type model', () => {
+  it('requires a name and a normalized name', async () => {
+    await expect(new IngredientType({}).validate()).rejects.toMatchObject({
+      errors: { name: expect.anything(), normalizedName: expect.anything() },
+    });
+  });
+
+  describe('measurement unit model', () => {
+    it('requires a name and a normalized name', async () => {
+      await expect(new MeasurementUnit({}).validate()).rejects.toMatchObject({
+        errors: { name: expect.anything(), normalizedName: expect.anything() },
+      });
+    });
+
+    it('stores a Serbian unit and its symbol', async () => {
+      const unit = new MeasurementUnit({ name: 'gram', normalizedName: 'gram', symbol: 'g' });
+      await expect(unit.validate()).resolves.toBeUndefined();
+      expect(unit.symbol).toBe('g');
+    });
+  });
+
+  it('accepts a Serbian ingredient type', async () => {
+    const type = new IngredientType({ name: 'Povrće', normalizedName: 'povrće' });
+    await expect(type.validate()).resolves.toBeUndefined();
+    expect(type._id).toBeInstanceOf(Types.ObjectId);
+  });
+});
 
 describe('ingredient model', () => {
   it('requires a name and a normalized name', async () => {
@@ -15,6 +43,22 @@ describe('ingredient model', () => {
 
     await expect(ingredient.validate()).resolves.toBeUndefined();
     expect(ingredient._id).toBeInstanceOf(Types.ObjectId);
+  });
+
+  it('accepts a variant and ingredient type while leaving them optional', async () => {
+    const typeId = new Types.ObjectId();
+    const ingredient = new Ingredient({ name: 'Piletina', normalizedName: 'piletina krilca', variant: 'Krilca', typeId });
+    await expect(ingredient.validate()).resolves.toBeUndefined();
+    expect(ingredient.variant).toBe('Krilca');
+    expect(ingredient.typeId).toEqual(typeId);
+    const legacy = new Ingredient({ name: 'Piletina', normalizedName: 'piletina' });
+    await expect(legacy.validate()).resolves.toBeUndefined();
+    expect(legacy.variant).toBeNull();
+    expect(legacy.typeId).toBeNull();
+    expect(legacy.otherNames).toEqual([]);
+    ingredient.otherNames = ['pileća krilca'];
+    await expect(ingredient.validate()).resolves.toBeUndefined();
+    expect(ingredient.otherNames).toEqual(['pileća krilca']);
   });
 
   it('preserves string ingredients while accepting ingredient references', async () => {

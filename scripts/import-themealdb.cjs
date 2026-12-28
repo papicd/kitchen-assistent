@@ -179,7 +179,7 @@ async function saveIngredients(collection, translated) {
     const now = new Date();
     try {
       await collection.updateOne({ normalizedName }, {
-        $setOnInsert: { name: name.trim().normalize('NFC'), normalizedName, createdAt: now, updatedAt: now },
+        $setOnInsert: { name: name.trim().normalize('NFC'), normalizedName, otherNames: [], createdAt: now, updatedAt: now },
       }, { upsert: true });
     } catch (error) {
       if (error.code !== 11000) throw error;

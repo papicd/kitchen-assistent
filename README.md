@@ -19,6 +19,37 @@ copy data, seed accounts, run backfills, or create database indexes at startup.
 Back up the database before using the replacement for writes. Existing indexes
 should be retained.
 
+The ingredient catalog uses `ingredients` (`name`, `normalizedName`,
+`otherNames`, optional `variant` and `typeId`), `ingredienttypes` (`name`, `normalizedName`) and
+`measurementunits` (`name`, `normalizedName`, `symbol`).
+These collections are separate from recipe ingredient text and quantities.
+The normalized ingredient name identifies the complete ingredient including
+its variant, while existing unclassified ingredients may omit `typeId`.
+Normalized names use trimmed, NFC-normalized Serbian lowercase text. Recipe
+ingredients remain free text. A conservative Serbian dictionary recognizes
+known forms and units when recipes are saved; uncertain entries are queued
+for admin review and notifications rather than automatically cataloged.
+Recognition is limited to known forms and does not automatically classify
+ingredient types. If ingredient processing fails, the saved recipe is retained
+and the author is warned.
+
+`otherNames` stores verified alternate spellings and grammatical forms, such
+as `mleko` and `mlijeka` for `Mlijeko`. Ingredient suggestions search those
+names as well as the main name, tolerate Serbian diacritics and limited
+misspellings, and display the canonical name. Similar spelling does not prove
+two ingredients are the same: approximate matches are suggestions only.
+
+The app does not create database indexes at startup. Provision unique
+`normalizedName` indexes on `ingredients`, `ingredienttypes`, and
+`measurementunits`; a unique `{ recipeId: 1, normalizedRawText: 1 }` index on
+`ingredientreviews`; and a unique `{ userId: 1, ingredientReviewId: 1 }` index
+on `notifications` with partial filter
+`{ ingredientReviewId: { $type: "objectId" } }`.
+
+The user-recipes page reads current recipes from `recipes`, excluding recipes
+by `admin`. The one-time `recepti_korisnika` copy of existing user recipes is a
+snapshot and is not synchronized with later changes.
+
 Authentication, recipes, users, chat, notifications, and contact endpoints are
 served under `/api` by Next.js. The browser uses same-origin API requests.
 

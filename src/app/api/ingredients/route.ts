@@ -1,7 +1,7 @@
 import { connectDB } from '../../../server/db';
 import { handleRequest, HttpError } from '../../../server/http';
 import { Ingredient } from '../../../server/models';
-import { buildAccentInsensitivePattern } from '../../../server/search-normalization';
+import { searchIngredients } from '../../../server/ingredient-search';
 
 export const runtime = 'nodejs';
 
@@ -26,10 +26,8 @@ export async function GET(request: Request) {
     if (Array.from(query).length < 2) return Response.json([]);
 
     await connectDB();
-    const ingredients = await Ingredient.find({
-      name: { $regex: buildAccentInsensitivePattern(query), $options: 'i' },
-    }).select('name').sort({ normalizedName: 1, _id: 1 }).limit(limit).lean();
-
-    return Response.json(ingredients.map(({ _id, name }) => ({ id: String(_id), name })));
+    const ingredients = Ingredient.find({})
+      .select('name variant normalizedName otherNames').lean().cursor({ batchSize: 200 });
+    return Response.json(await searchIngredients(ingredients, query, limit));
   });
 }

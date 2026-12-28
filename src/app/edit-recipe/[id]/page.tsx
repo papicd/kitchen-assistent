@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 import { ChangeEvent, FormEvent, useEffect, useRef, useState } from "react";
 import { PageSpinner } from "../../../components/PageSpinner";
+import { IngredientAutocomplete } from "../../../components/IngredientAutocomplete";
 import { RecipeTypeMultiSelect } from "../../../components/RecipeTypeMultiSelect";
 import { SuccessDialog } from "../../../components/SuccessDialog";
 import { createRecipeType, getRecipe, getRecipeTypes, updateRecipe } from "../../../lib/api";
@@ -15,18 +16,10 @@ import styles from "../../page.module.scss";
 type MediaItem = { type: 'image' | 'video' | 'pdf'; url: string };
 type LinkItem = { label: string; url: string };
 
-const INGREDIENTS_SEPARATOR = /[,\n]+/;
 const STEPS_SEPARATOR = /\n+/;
 
 function normalizeText(value: FormDataEntryValue | null) {
   return String(value ?? '').trim();
-}
-
-function parseList(value: FormDataEntryValue | null, separator: RegExp) {
-  return normalizeText(value)
-    .split(separator)
-    .map((item) => item.trim())
-    .filter(Boolean);
 }
 
 function parseTextList(value: string, separator: RegExp) {
@@ -63,6 +56,10 @@ export default function EditRecipePage() {
   const typesRequestRef = useRef(0);
   const [newTypeName, setNewTypeName] = useState("");
   const [newTypeColor, setNewTypeColor] = useState("#22C55E");
+  const [ingredientRows, setIngredientRows] = useState<{ id: number; value: string }[]>([]);
+  const nextIngredientId = useRef(0);
+  const ingredientRefs = useRef(new Map<number, HTMLInputElement>());
+  const pendingIngredientFocus = useRef<number | null>(null);
   const [stepsValue, setStepsValue] = useState("");
   const stepsRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -81,6 +78,9 @@ export default function EditRecipePage() {
           selectedTypeIdsRef.current = data.types.map((type) => type.id);
           setRecipeTypes(data.types);
           setStepsValue(data.steps.join("\n"));
+          setIngredientRows((data.ingredients.length ? data.ingredients : [""]).map((value) => ({
+            id: nextIngredientId.current++, value,
+          })));
         }
       })
       .catch((err) => {
@@ -103,6 +103,24 @@ export default function EditRecipePage() {
   useEffect(() => {
     return () => { typesRequestRef.current += 1; };
   }, [params.id]);
+
+  useEffect(() => {
+    if (pendingIngredientFocus.current === null) return;
+    ingredientRefs.current.get(pendingIngredientFocus.current)?.focus();
+    pendingIngredientFocus.current = null;
+  }, [ingredientRows]);
+
+  function insertIngredientRows(afterId: number, values: string[]) {
+    const newRows = values.map((value) => ({ id: nextIngredientId.current++, value }));
+    if (!newRows.length) return;
+    pendingIngredientFocus.current = newRows[newRows.length - 1].id;
+    setIngredientRows((rows) => {
+      const index = rows.findIndex((row) => row.id === afterId);
+      const result = [...rows];
+      result.splice(index + 1, 0, ...newRows);
+      return result;
+    });
+  }
 
   function loadRecipeTypes() {
     const request = ++typesRequestRef.current;
@@ -152,7 +170,7 @@ export default function EditRecipePage() {
     const title = normalizeText(formData.get('title'));
     const shortDescription = normalizeText(formData.get('shortDescription'));
     const description = normalizeText(formData.get('description'));
-    const ingredients = parseList(formData.get('ingredients'), INGREDIENTS_SEPARATOR);
+    const ingredients = ingredientRows.map((row) => row.value.trim()).filter(Boolean);
     const steps = parseTextList(stepsValue, STEPS_SEPARATOR);
     const preparationTime = normalizeText(formData.get('preparationTime'));
     const servings = normalizeText(formData.get('servings'));
@@ -176,7 +194,7 @@ export default function EditRecipePage() {
     }
 
     try {
-      await updateRecipe(
+      const updated = await updateRecipe(
         params.id,
         {
           title,
@@ -192,8 +210,12 @@ export default function EditRecipePage() {
         },
         token,
       );
-      showSuccess(t("recipeUpdated"));
-      setShowSuccessDialog(true);
+      if (updated.ingredientProcessingFailed) {
+        showApiError(new Error(t("ingredientProcessingFailed")));
+      } else {
+        showSuccess(t("recipeUpdated"));
+        setShowSuccessDialog(true);
+      }
     } catch (err) {
       showApiError(err, t("updateFailed"));
     } finally {
@@ -397,8 +419,48 @@ export default function EditRecipePage() {
             <textarea id="description" name="description" defaultValue={recipe.description} />
           </div>
           <div className={styles.field}>
-            <label htmlFor="ingredients">{t('ingredientsLabel')}</label>
-            <textarea id="ingredients" name="ingredients" defaultValue={recipe.ingredients.join(", ")} required />
+            <span>{t('ingredientsLabel')}</span>
+            {ingredientRows.map((row, index) => (
+              <div key={row.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                <IngredientAutocomplete value={row.value}
+                  label={t("addRecipeIngredientLabel", { number: index + 1 })}
+                  inputRef={(element) => {
+                    if (element) ingredientRefs.current.set(row.id, element);
+                    else ingredientRefs.current.delete(row.id);
+                  }}
+                  onChange={(value) => setIngredientRows((rows) => rows.map((item) => item.id === row.id ? { ...item, value } : item))}
+                  onKeyDown={(event) => {
+                    if (event.key === "Enter" && !event.shiftKey) {
+                      event.preventDefault();
+                      if (row.value.trim()) insertIngredientRows(row.id, [""]);
+                    }
+                  }}
+                  onPaste={(event) => {
+                    const text = event.clipboardData.getData("text");
+                    if (!/\r?\n/.test(text)) return;
+                    const lines = text.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+                    if (!lines.length) return;
+                    event.preventDefault();
+                    if (row.value.trim()) insertIngredientRows(row.id, lines);
+                    else {
+                      setIngredientRows((rows) => rows.map((item) => item.id === row.id ? { ...item, value: lines[0] } : item));
+                      insertIngredientRows(row.id, lines.slice(1));
+                    }
+                  }}
+                />
+                <button type="button" className={styles.removeBtn} aria-label={t("addRecipeRemoveItem")} title={t("addRecipeRemoveItem")}
+                  onClick={() => setIngredientRows((rows) => rows.length === 1
+                    ? [{ ...rows[0], value: "" }] : rows.filter((item) => item.id !== row.id))}>
+                  ×
+                </button>
+              </div>
+            ))}
+            <button type="button" className={styles.secondaryBtn} onClick={() => {
+              const id = nextIngredientId.current++;
+              setIngredientRows((rows) => [...rows, { id, value: "" }]);
+            }}>
+              {t("addRecipeAddIngredient")}
+            </button>
           </div>
           <div className={styles.field}>
             <label htmlFor="steps">{t('stepsLabel')}</label>

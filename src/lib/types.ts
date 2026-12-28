@@ -92,7 +92,8 @@ export type UserNotification = {
     | 'follow'
     | 'recipe_rated'
     | 'recipe_saved'
-    | 'saved_recipe_updated';
+    | 'saved_recipe_updated'
+    | 'ingredient_review';
   createdAt: string;
   isRead: boolean;
   actor: RecipeAuthor;

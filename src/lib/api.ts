@@ -123,7 +123,7 @@ export function searchIngredients(query: string): Promise<Ingredient[]> {
   return request<Ingredient[]>(`/ingredients?${params.toString()}`);
 }
 
-export function getRecipesPage(filters: RecipeBrowseFilters = {}) {
+function getBrowsePage(path: string, filters: RecipeBrowseFilters) {
   const params = new URLSearchParams();
 
   if (filters.query?.trim()) {
@@ -163,7 +163,15 @@ export function getRecipesPage(filters: RecipeBrowseFilters = {}) {
   }
 
   const query = params.toString();
-  return request<RecipeBrowseResponse>(`/recipes/browse${query ? `?${query}` : ""}`);
+  return request<RecipeBrowseResponse>(`${path}${query ? `?${query}` : ""}`);
+}
+
+export function getRecipesPage(filters: RecipeBrowseFilters = {}) {
+  return getBrowsePage("/recipes/browse", filters);
+}
+
+export function getUserRecipesPage(filters: RecipeBrowseFilters = {}) {
+  return getBrowsePage("/recipes/user-recipes", filters);
 }
 
 export function getRecipe(id: string, token?: string | null) {
@@ -314,7 +322,7 @@ export function createRecipe(
   },
   token: string,
 ) {
-  return request<RecipeDetails>("/recipes", { token, body });
+  return request<RecipeDetails & { ingredientProcessingFailed?: boolean }>("/recipes", { token, body });
 }
 
 export function deleteRecipe(id: string, token: string) {
@@ -337,7 +345,7 @@ export function updateRecipe(
   },
   token: string,
 ) {
-  return request<RecipeDetails>(`/recipes/${id}`, { token, body, method: "PUT" });
+  return request<RecipeDetails & { ingredientProcessingFailed?: boolean }>(`/recipes/${id}`, { token, body, method: "PUT" });
 }
 
 export function rateRecipe(id: string, value: number, token: string) {

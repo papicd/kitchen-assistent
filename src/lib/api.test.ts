@@ -1,4 +1,4 @@
-import { ApiError, AuthError, getAdminComments, getRecipe, getRecipeTypes, getRecipesPage, searchIngredients, searchRecipes } from './api';
+import { ApiError, AuthError, getAdminComments, getRecipe, getRecipeTypes, getRecipesPage, getUserRecipesPage, searchIngredients, searchRecipes } from './api';
 
 describe('api module', () => {
   beforeEach(() => {
@@ -105,6 +105,26 @@ describe('api module', () => {
     expect(url).toContain('page=2');
     expect(url).toContain('limit=15');
     expect(url).toContain('sort=rating');
+  });
+
+  it('uses the same browse filters for guest user recipes', async () => {
+    const fetchMock = global.fetch as unknown as jest.Mock;
+    const response = { items: [], total: 0, page: 2, limit: 15, totalPages: 0, hasMore: false };
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => response });
+    const filters = {
+      query: ' pasta ', groceries: ' egg & milk ', typeIds: ['1', '2'],
+      minRating: 4, maxPreparationMinutes: 30, recommendedOnly: false,
+      page: 2, limit: 15, sort: 'rating' as const,
+    };
+
+    await getRecipesPage(filters);
+    expect(await getUserRecipesPage(filters)).toEqual(response);
+    const [allUrl] = fetchMock.mock.calls[0];
+    const [userUrl, options] = fetchMock.mock.calls[1];
+    expect(userUrl).toBe(allUrl.replace('/recipes/browse', '/recipes/user-recipes'));
+    expect(options.headers.Authorization).toBeUndefined();
+    await getUserRecipesPage();
+    expect(fetchMock.mock.calls[2][0]).toBe('/api/recipes/user-recipes');
   });
 
   it('caches recipe types after first request', async () => {

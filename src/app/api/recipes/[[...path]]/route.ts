@@ -12,7 +12,7 @@ async function dispatch(request: Request, context: Context) {
     const method = request.method;
     const isPublic = method === 'GET' && (
       path.length === 0 ||
-      (path.length === 1 && (['browse', 'types', 'search'].includes(path[0]) || /^[a-f\d]{24}$/i.test(path[0]))) ||
+      (path.length === 1 && (['browse', 'types', 'search', 'user-recipes'].includes(path[0]) || /^[a-f\d]{24}$/i.test(path[0]))) ||
       (path.length === 2 && path[0] === 'by-user')
     );
     if (request.headers.has('authorization') && !request.headers.get('authorization')) {

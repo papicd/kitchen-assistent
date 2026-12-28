@@ -27,7 +27,7 @@ describe('recipe route authentication', () => {
     } as never);
   });
 
-  it.each([[[]], [['browse']], [['types']], [['search']], [[recipeId]], [['by-user', userId]]])(
+  it.each([[[]], [['browse']], [['user-recipes']], [['types']], [['search']], [[recipeId]], [['by-user', userId]]])(
     'allows guest GET %j', async (path) => {
       const response = await GET(request('GET', path), context(path));
       expect(response.status).toBe(200);
@@ -42,7 +42,7 @@ describe('recipe route authentication', () => {
     const token = jwt.sign({ sub: userId }, getJwtSecret(), { algorithm: 'HS256' });
     const response = await GET(request('GET', [recipeId], `Bearer ${token}`), context([recipeId]));
     expect(response.status).toBe(200);
-    expect(executeRecipes).toHaveBeenCalledWith('GET', [recipeId], expect.any(URLSearchParams), {}, { id: userId, isAdmin: false });
+    expect(executeRecipes).toHaveBeenCalledWith('GET', [recipeId], expect.any(URLSearchParams), {}, { id: userId, isAdmin: false, isSuperAdmin: false });
   });
 
   it.each([[['search']], [[recipeId]], [[]]])('rejects invalid supplied credentials on public GET %j', async (path) => {
