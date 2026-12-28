@@ -33,6 +33,10 @@ Recognition is limited to known forms and does not automatically classify
 ingredient types. If ingredient processing fails, the saved recipe is retained
 and the author is warned.
 
+Admins manage ingredient types on the "Tipovi sastojaka" tab of the admin
+panel (`/admin/users`), where each catalog ingredient can also be given a type.
+Deleting a type keeps its ingredients and leaves them without a type.
+
 `otherNames` stores verified alternate spellings and grammatical forms, such
 as `mleko` and `mlijeka` for `Mlijeko`. Ingredient suggestions search those
 names as well as the main name, tolerate Serbian diacritics and limited

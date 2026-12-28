@@ -54,6 +54,32 @@ export type Ingredient = {
   name: string;
 };
 
+export type IngredientType = {
+  id: string;
+  name: string;
+};
+
+export type IngredientTypeSummary = IngredientType & {
+  ingredientCount: number;
+};
+
+export type AdminIngredientTypes = {
+  items: IngredientTypeSummary[];
+  untypedCount: number;
+};
+
+export type CatalogIngredient = Ingredient & {
+  typeId: string | null;
+};
+
+export type PaginatedCatalogIngredients = {
+  items: CatalogIngredient[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
+
 export type RecipeAuthor = {
   id: string;
   firstName: string;

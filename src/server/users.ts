@@ -2,7 +2,7 @@ import bcrypt from 'bcrypt';
 import jwt from 'jsonwebtoken';
 import { Types } from 'mongoose';
 import { AuditLog, Notification, Recipe, User } from './models';
-import { getJwtSecret, HttpError } from './http';
+import { getJwtSecret, HttpError, pageParam } from './http';
 import { buildAccentInsensitivePattern } from './search-normalization';
 import { isReservedEmail, isSuperAdmin } from './super-admin';
 
@@ -20,12 +20,6 @@ function publicUser(user: PublicUser) {
 }
 function collectionOutput(c: Collection) {
   return { id: String(c._id), name: c.name, recipeIds: (c.recipeIds ?? []).map(String) };
-}
-function pageParam(query: URLSearchParams, name: string, fallback: number, max = Number.MAX_SAFE_INTEGER) {
-  const value = query.get(name);
-  if (value === null || value === '') return fallback;
-  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1) throw new HttpError(400, 'Neispravna stranica ili limit');
-  return Math.min(Number(value), max);
 }
 function collectionName(value: unknown) {
   const name = typeof value === 'string' ? value.trim() : '';

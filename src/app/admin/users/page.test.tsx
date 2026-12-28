@@ -1,13 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import AdminUsersPage from "./page";
-import { getAdminComments, getAdminStats, getAuditLog, getUsers } from "@/lib/api";
+import { getAdminComments, getAdminStats, getAuditLog, getCatalogIngredients, getIngredientTypes, getUsers } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 jest.mock("@/lib/api", () => ({
   createRecipeType: jest.fn(), deleteRecipeType: jest.fn(), getAdminComments: jest.fn(),
   getAdminStats: jest.fn(), getAuditLog: jest.fn(), getRecipeTypes: jest.fn(), getUsers: jest.fn(),
   updateRecipeType: jest.fn(), updateUserAdmin: jest.fn(), updateUserRecommendation: jest.fn(),
+  getCatalogIngredients: jest.fn(), getIngredientTypes: jest.fn(),
 }));
 jest.mock("@/lib/auth", () => ({ useAuth: jest.fn() }));
 jest.mock("@/lib/useTranslation", () => ({ useTranslation: () => ({ t: translate }) }));
@@ -63,5 +64,19 @@ describe("super admin panel", () => {
     expect(screen.getByRole("link", { name: /Admin User/ })).toHaveAttribute("href", "/profile/2");
     expect(screen.getByRole("button", { name: "removeAdmin" })).toBeDisabled();
     expect(getAdminComments).not.toHaveBeenCalled();
+  });
+
+  it("lets every admin manage ingredient types", async () => {
+    jest.mocked(useAuth).mockReturnValue({
+      user: current, token: "token", isLoggedIn: true, showApiError, showSuccess,
+    } as unknown as ReturnType<typeof useAuth>);
+    jest.mocked(getIngredientTypes).mockResolvedValue({ items: [{ id: "t1", name: "Voće", ingredientCount: 0 }], untypedCount: 0 });
+    jest.mocked(getCatalogIngredients).mockResolvedValue({ items: [], total: 0, page: 1, limit: 20, totalPages: 1 });
+    const user = userEvent.setup();
+    render(<AdminUsersPage />);
+    expect(getIngredientTypes).not.toHaveBeenCalled();
+    await user.click(screen.getByRole("button", { name: "adminIngredientTypesTab" }));
+    expect(await screen.findByText("Voće")).toBeInTheDocument();
+    expect(await screen.findByText("noCatalogIngredients")).toBeInTheDocument();
   });
 });

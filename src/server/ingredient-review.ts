@@ -4,9 +4,9 @@ import { HttpError } from './http';
 import { Ingredient, IngredientReview, IngredientType, Notification, User } from './models';
 import { isSuperAdmin } from './super-admin';
 
-const normalize = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase('sr');
+export const normalize = (value: string) => value.trim().normalize('NFC').toLocaleLowerCase('sr');
 
-function isDuplicateKey(error: unknown): boolean {
+export function isDuplicateKey(error: unknown): boolean {
   return typeof error === 'object' && error !== null && 'code' in error && error.code === 11000;
 }
 

@@ -1,18 +1,22 @@
 import {
   ActivityFeedItem,
+  AdminIngredientTypes,
   AdminStats,
   AdminUser,
   AuditLogEntry,
   AuthResponse,
+  CatalogIngredient,
   ChatConversationResponse,
   ChatConversationsResponse,
   ChatMessage,
   ChatRecipientsResponse,
   Ingredient,
+  IngredientType,
   NotificationsResponse,
   PaginatedAdminUsers,
   PaginatedAuditLog,
   PaginatedAdminComments,
+  PaginatedCatalogIngredients,
   RecipeCollection,
   RecipeBrowseFilters,
   RecipeBrowseResponse,
@@ -476,6 +480,39 @@ export function deleteRecipeType(id: string, token: string) {
     }
     return result;
   });
+}
+
+export function getIngredientTypes(token: string) {
+  return request<AdminIngredientTypes>('/admin/ingredient-types', { token });
+}
+
+export function createIngredientType(name: string, token: string) {
+  return request<IngredientType>('/admin/ingredient-types', { token, body: { name } });
+}
+
+export function updateIngredientType(id: string, name: string, token: string) {
+  return request<IngredientType>(`/admin/ingredient-types/${id}`, { token, body: { name }, method: 'PATCH' });
+}
+
+export function deleteIngredientType(id: string, token: string) {
+  return request<{ success: boolean }>(`/admin/ingredient-types/${id}`, { token, method: 'DELETE' });
+}
+
+export function getCatalogIngredients(
+  token: string,
+  filters: { query?: string; type?: string; page?: number; limit?: number } = {},
+) {
+  const params = new URLSearchParams();
+  if (filters.query?.trim()) params.set('query', filters.query.trim());
+  if (filters.type) params.set('type', filters.type);
+  if (typeof filters.page === 'number') params.set('page', String(filters.page));
+  if (typeof filters.limit === 'number') params.set('limit', String(filters.limit));
+  const query = params.toString();
+  return request<PaginatedCatalogIngredients>(`/admin/ingredients${query ? `?${query}` : ''}`, { token });
+}
+
+export function assignIngredientType(id: string, typeId: string | null, token: string) {
+  return request<CatalogIngredient>(`/admin/ingredients/${id}`, { token, body: { typeId }, method: 'PATCH' });
 }
 
 export function getAdminStats(token: string) {

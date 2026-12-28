@@ -32,6 +32,13 @@ export async function handleRequest(fn: () => Promise<Response>): Promise<Respon
   }
 }
 
+export function pageParam(query: URLSearchParams, name: string, fallback: number, max = Number.MAX_SAFE_INTEGER) {
+  const value = query.get(name);
+  if (value === null || value === '') return fallback;
+  if (!/^\d+$/.test(value) || !Number.isSafeInteger(Number(value)) || Number(value) < 1) throw new HttpError(400, 'Neispravna stranica ili limit');
+  return Math.min(Number(value), max);
+}
+
 export async function getAuth(request: Request, required = true): Promise<{ id: string; isAdmin: boolean; isSuperAdmin: boolean } | null> {
   const authorization = request.headers.get('authorization');
   if (!authorization?.startsWith('Bearer ') || !authorization.slice(7)) {

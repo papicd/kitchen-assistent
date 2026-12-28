@@ -243,7 +243,7 @@ export default function FindPage() {
               const image = recipe.media?.find((item) => item.type === "image" && item.url)?.url;
               return <article className={styles.recipe} key={recipe.id}>
                 <Link href={`/recipes/${recipe.id}`} className={styles.recipeLink}>
-                  <div className={styles.recipeImage}><Icon name="chefHat" size={40} />{image ? <img src={image} alt="" onError={(event) => { event.currentTarget.hidden = true; }} /> : null}
+                  <div className={styles.recipeImage}><Icon name="chefHat" size={40} />{image ? <img loading="lazy" src={image} alt="" onError={(event) => { event.currentTarget.hidden = true; }} /> : null}
                     {ingredients.length > 0 ? <span className={styles.matchBadge}><Icon name="checkCircle" size={14} /> {t("matches", { count: recipe.matchedGroceries ?? 0 })}</span> : null}
                   </div>
                   <div className={styles.recipeBody}><RecipeTypeBadges types={recipe.types} maxVisible={2} /><h3>{recipe.title}</h3><p>{recipe.shortDescription}</p>

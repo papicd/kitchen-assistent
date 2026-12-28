@@ -20,13 +20,14 @@ import { useAuth } from "../../../lib/auth";
 import { useTranslation } from "../../../lib/useTranslation";
 import { AdminComment, AdminStats, AdminUser, AuditLogEntry, RecipeType } from "../../../lib/types";
 import pageStyles from "../../page.module.scss";
+import { IngredientTypesTab } from "./IngredientTypesTab";
 import styles from "./page.module.scss";
 
 const USERS_PAGE_SIZE = 10;
 const AUDIT_PAGE_SIZE = 20;
 const AUDIT_PREVIEW_LIMIT = 5;
 
-type AdminTab = "stats" | "users" | "types" | "audit" | "comments";
+type AdminTab = "stats" | "users" | "types" | "ingredientTypes" | "audit" | "comments";
 
 type AdminConfirm = {
   user: AdminUser;
@@ -336,6 +337,9 @@ export default function AdminUsersPage() {
       create_recipe_type: t("auditActionCreateRecipeType"),
       update_recipe_type: t("auditActionUpdateRecipeType"),
       delete_recipe_type: t("auditActionDeleteRecipeType"),
+      create_ingredient_type: t("auditActionCreateIngredientType"),
+      update_ingredient_type: t("auditActionUpdateIngredientType"),
+      delete_ingredient_type: t("auditActionDeleteIngredientType"),
     };
     return map[action] ?? action;
   }
@@ -414,7 +418,7 @@ export default function AdminUsersPage() {
       <section className={pageStyles.card}>
         {/* ── Tabs ──────────────────────────────────────────────── */}
         <div className={styles.tabs}>
-          {(["stats", "users", "types", "audit", ...(user.isSuperAdmin ? ["comments" as const] : [])] as AdminTab[]).map((tab) => (
+          {(["stats", "users", "types", "ingredientTypes", "audit", ...(user.isSuperAdmin ? ["comments" as const] : [])] as AdminTab[]).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -424,6 +428,7 @@ export default function AdminUsersPage() {
               {tab === "stats" ? t("adminStatsTab") : null}
               {tab === "users" ? t("adminUsersTab") : null}
               {tab === "types" ? t("adminRecipeTypesTab") : null}
+              {tab === "ingredientTypes" ? t("adminIngredientTypesTab") : null}
               {tab === "audit" ? t("adminAuditTab") : null}
               {tab === "comments" ? t("adminCommentsTab") : null}
             </button>
@@ -737,6 +742,9 @@ export default function AdminUsersPage() {
             ) : null}
           </div>
         ) : null}
+
+        {/* ── Ingredient types tab ──────────────────────────────── */}
+        {activeTab === "ingredientTypes" ? <IngredientTypesTab /> : null}
 
         {activeTab === "comments" && user.isSuperAdmin ? (
           <div className={styles.tabPanel}>

@@ -264,9 +264,13 @@
   }
 }
 
+.typeFormCompact {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
 .typesList {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
   gap: 10px;
 }
 
@@ -305,6 +309,12 @@
     font-family: var(--font-family-mono);
     font-size: 12px;
   }
+}
+
+.typeLabel {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .typeName {
@@ -364,6 +374,48 @@
   flex: 1 1 220px;
   width: auto;
   min-height: 72px;
+}
+
+/* ---------------------------------------------------------------------------
+ * Ingredient type assignments
+ * ------------------------------------------------------------------------- */
+
+.assignments {
+  display: grid;
+  gap: 16px;
+  margin-top: 8px;
+  padding-top: 24px;
+  border-top: 1px solid var(--border-soft);
+
+  h2 {
+    margin: 0 0 4px;
+    font-size: 18px;
+    font-weight: 750;
+  }
+}
+
+.assignFilter {
+  width: min(320px, 100%);
+  display: grid;
+  gap: 8px;
+}
+
+.assignList {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 400px), 1fr));
+  gap: 10px;
+}
+
+.assignRow {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 210px);
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  overflow-wrap: anywhere;
 }
 
 /* ---------------------------------------------------------------------------
@@ -526,6 +578,14 @@
       grid-column: 1 / -1;
     }
   }
+
+  .typeFormCompact {
+    grid-template-columns: minmax(0, 1fr) auto;
+
+    button {
+      grid-column: auto;
+    }
+  }
 }
 
 @media (max-width: 900px) {
@@ -602,5 +662,11 @@
     button {
       flex: 1;
     }
+  }
+
+  .assignRow {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px 16px;
   }
 }
