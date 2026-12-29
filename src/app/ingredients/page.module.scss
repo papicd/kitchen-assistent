@@ -1,0 +1,300 @@
+@use "../styles/mixins" as *;
+
+.primary {
+  @include button-primary;
+}
+
+.secondary {
+  @include button-secondary;
+}
+
+.danger {
+  @include button-danger-outline;
+}
+
+.addCard {
+  margin-bottom: 28px;
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 280px);
+  gap: 16px;
+  margin-bottom: 20px;
+  scroll-margin-top: 24px;
+
+  [role="combobox"] {
+    min-height: 44px;
+  }
+}
+
+/* ---------------------------------------------------------------------------
+ * List
+ * ------------------------------------------------------------------------- */
+
+.results {
+  display: grid;
+  gap: 16px;
+  transition: opacity var(--transition-fast);
+}
+
+.stale {
+  opacity: 0.55;
+}
+
+.list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--border-soft);
+  border-radius: var(--radius-lg);
+  background: var(--white);
+  overflow-wrap: anywhere;
+  scroll-margin-block: 24px;
+}
+
+.itemEditing {
+  grid-column: 1 / -1;
+  padding: 22px;
+  border-color: var(--primary-alpha-35);
+  box-shadow: var(--shadow-sm);
+}
+
+.itemHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+
+  h2 {
+    min-width: 0;
+    margin: 0;
+    color: var(--foreground);
+    font-size: 17px;
+    font-weight: 750;
+    line-height: 1.4;
+    letter-spacing: -0.01em;
+  }
+
+  h2 span {
+    color: var(--muted);
+    font-weight: 600;
+  }
+}
+
+.type {
+  @include chip;
+  flex-shrink: 0;
+  max-width: 55%;
+  min-height: 24px;
+  padding-block: 3px;
+  font-size: 12px;
+}
+
+.otherNames {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+
+  span {
+    color: var(--muted);
+    font-size: 13px;
+  }
+
+  button {
+    padding: 2px 0;
+    border: 0;
+    background: none;
+    color: var(--primary);
+    font: inherit;
+    font-weight: 650;
+    cursor: pointer;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+}
+
+.itemActions {
+  display: flex;
+  gap: 8px;
+  margin-top: auto;
+  padding-top: 4px;
+
+  button {
+    min-height: 36px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
+
+.pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border-soft);
+}
+
+.pageInfo {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+/* ---------------------------------------------------------------------------
+ * Form
+ * ------------------------------------------------------------------------- */
+
+.form {
+  display: grid;
+  gap: 22px;
+
+  h2 {
+    margin: 0;
+    font-size: 20px;
+    font-weight: 750;
+    letter-spacing: -0.02em;
+  }
+
+  [role="combobox"] {
+    min-height: 46px;
+  }
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 16px;
+}
+
+.label {
+  padding: 0;
+  color: var(--foreground);
+  font-size: 13.5px;
+  font-weight: 650;
+}
+
+.optional {
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.otherNamesField {
+  min-width: 0;
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.rows {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.row {
+  position: relative;
+
+  input {
+    @include input-base;
+    padding-right: 46px;
+  }
+
+  button {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 32px;
+    height: 32px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: transparent;
+    color: var(--muted);
+    cursor: pointer;
+
+    &:hover:not(:disabled) {
+      background: var(--danger-soft);
+      color: var(--danger);
+    }
+
+    &:disabled {
+      visibility: hidden;
+    }
+  }
+}
+
+.addRow {
+  @include button-soft;
+  width: fit-content;
+  min-height: 38px;
+  padding: 0 14px;
+  font-size: 13.5px;
+}
+
+.formActions {
+  display: flex;
+  gap: 10px;
+}
+
+@media (max-width: 1024px) {
+  // Leaves room for the fixed bars at the top and bottom of the screen.
+  .toolbar,
+  .item {
+    scroll-margin-block: calc(var(--topbar-height) + 16px) calc(76px + env(safe-area-inset-bottom));
+  }
+}
+
+@media (max-width: 900px) {
+  .fields {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 640px) {
+  .toolbar {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+
+  .itemEditing {
+    padding: 18px;
+  }
+
+  .addRow {
+    width: 100%;
+  }
+
+  .formActions button {
+    flex: 1;
+  }
+}
