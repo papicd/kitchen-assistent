@@ -165,6 +165,7 @@ export function Sidebar() {
               { href: "/my-recipes", label: t("myRecipes"), icon: "bookmark" as const },
               { href: "/collections", label: t("collections"), icon: "folder" as const },
               { href: "/meal-planner", label: t("mealPlanner"), icon: "calendar" as const },
+              { href: "/ingredients", label: t("ingredients"), icon: "list" as const },
             ],
           },
           {
@@ -184,7 +185,7 @@ export function Sidebar() {
             title: t("navAdmin"),
             items: [
               { href: "/admin/users", label: t("adminPanel"), icon: "shield" as const },
-              { href: "/admin/ingredients", label: t("ingredients"), icon: "shield" as const },
+              { href: "/admin/ingredients", label: t("ingredientReviewTitle"), icon: "shield" as const },
             ],
           },
         ]

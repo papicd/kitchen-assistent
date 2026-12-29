@@ -11,12 +11,15 @@ import {
   ChatMessage,
   ChatRecipientsResponse,
   Ingredient,
+  IngredientDetails,
+  IngredientInput,
   IngredientType,
   NotificationsResponse,
   PaginatedAdminUsers,
   PaginatedAuditLog,
   PaginatedAdminComments,
   PaginatedCatalogIngredients,
+  PaginatedIngredients,
   RecipeCollection,
   RecipeBrowseFilters,
   RecipeBrowseResponse,
@@ -498,21 +501,40 @@ export function deleteIngredientType(id: string, token: string) {
   return request<{ success: boolean }>(`/admin/ingredient-types/${id}`, { token, method: 'DELETE' });
 }
 
-export function getCatalogIngredients(
-  token: string,
-  filters: { query?: string; type?: string; page?: number; limit?: number } = {},
-) {
+type CatalogFilters = { query?: string; type?: string; page?: number; limit?: number };
+
+function catalogQuery(filters: CatalogFilters) {
   const params = new URLSearchParams();
   if (filters.query?.trim()) params.set('query', filters.query.trim());
   if (filters.type) params.set('type', filters.type);
   if (typeof filters.page === 'number') params.set('page', String(filters.page));
   if (typeof filters.limit === 'number') params.set('limit', String(filters.limit));
   const query = params.toString();
-  return request<PaginatedCatalogIngredients>(`/admin/ingredients${query ? `?${query}` : ''}`, { token });
+  return query ? `?${query}` : '';
+}
+
+export function getCatalogIngredients(token: string, filters: CatalogFilters = {}) {
+  return request<PaginatedCatalogIngredients>(`/admin/ingredients${catalogQuery(filters)}`, { token });
 }
 
 export function assignIngredientType(id: string, typeId: string | null, token: string) {
   return request<CatalogIngredient>(`/admin/ingredients/${id}`, { token, body: { typeId }, method: 'PATCH' });
+}
+
+export function getIngredients(token: string, filters: CatalogFilters = {}) {
+  return request<PaginatedIngredients>(`/ingredients/catalog${catalogQuery(filters)}`, { token });
+}
+
+export function createIngredient(body: IngredientInput, token: string) {
+  return request<IngredientDetails>('/admin/ingredients', { token, body });
+}
+
+export function updateIngredient(id: string, body: IngredientInput, token: string) {
+  return request<IngredientDetails>(`/admin/ingredients/${id}`, { token, body, method: 'PUT' });
+}
+
+export function deleteIngredient(id: string, token: string) {
+  return request<{ success: boolean }>(`/admin/ingredients/${id}`, { token, method: 'DELETE' });
 }
 
 export function getAdminStats(token: string) {

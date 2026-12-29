@@ -37,11 +37,19 @@ Admins manage ingredient types on the "Tipovi sastojaka" tab of the admin
 panel (`/admin/users`), where each catalog ingredient can also be given a type.
 Deleting a type keeps its ingredients and leaves them without a type.
 
+Logged-in users can browse the catalog on the "Sastojci" page
+(`/ingredients`). Admins can also add, edit and delete ingredients there, with
+any number of alternate names. Deleting an ingredient does not change recipes.
+Ingredients from the built-in dictionary are added again when a saved recipe
+uses them.
+
 `otherNames` stores verified alternate spellings and grammatical forms, such
 as `mleko` and `mlijeka` for `Mlijeko`. Ingredient suggestions search those
 names as well as the main name, tolerate Serbian diacritics and limited
 misspellings, and display the canonical name. Similar spelling does not prove
 two ingredients are the same: approximate matches are suggestions only.
+Ingredients in saved recipes are recognized by the same names, so each name,
+main or alternate, can belong to only one ingredient.
 
 The app does not create database indexes at startup. Provision unique
 `normalizedName` indexes on `ingredients`, `ingredienttypes`, and

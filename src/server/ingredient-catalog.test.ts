@@ -11,6 +11,7 @@ jest.mock('./models', () => ({
 jest.mock('./ingredient-review', () => ({ reportUnknownIngredients: jest.fn() }));
 
 const lean = (value: unknown) => ({ lean: jest.fn().mockResolvedValue(value) });
+const byName = (...names: RegExp[]) => ({ $or: [{ normalizedName: { $in: names } }, { otherNames: { $in: names } }] });
 const input = {
   recipeId: '507f1f77bcf86cd799439012',
   recipeTitle: 'Pogača',
@@ -72,7 +73,7 @@ it('recognizes exact admin-approved catalog names and full variants without queu
     ingredients: [supplied, 'mystery ingredient'],
   });
 
-  expect(Ingredient.findOne).toHaveBeenCalledWith({ normalizedName: 'piletina  batak' });
+  expect(Ingredient.findOne).toHaveBeenCalledWith(byName(/^piletina\s+batak$/i));
   expect(reportUnknownIngredients).toHaveBeenCalledWith({
     ...input,
     ingredients: ['mystery ingredient'],
@@ -82,7 +83,7 @@ it('recognizes exact admin-approved catalog names and full variants without queu
 it('matches selected catalog ingredients with quantities and records explicit units', async () => {
   jest.mocked(Ingredient.findOne).mockReturnValueOnce(lean({ _id: 'approved-ingredient' }) as never);
   await processRecipeIngredients({ ...input, ingredients: ['200 g Paradajz'] });
-  expect(Ingredient.findOne).toHaveBeenCalledWith({ normalizedName: 'paradajz' });
+  expect(Ingredient.findOne).toHaveBeenCalledWith(byName(/^paradaj[zž]$/i));
   expect(MeasurementUnit.findOneAndUpdate).toHaveBeenCalledWith(
     { normalizedName: 'gram' },
     { $setOnInsert: { name: 'gram', normalizedName: 'gram', symbol: 'g' } },
@@ -91,10 +92,32 @@ it('matches selected catalog ingredients with quantities and records explicit un
   expect(reportUnknownIngredients).not.toHaveBeenCalled();
 });
 
+it('looks up catalog names with several words after a number or with other characters', async () => {
+  jest.mocked(Ingredient.findOne).mockReturnValueOnce(lean({ _id: 'onion' }) as never)
+    .mockReturnValueOnce(lean({ _id: 'milk' }) as never);
+  await processRecipeIngredients({ ...input, ingredients: ['2 crvena luka', '1 l mleko 2,8%', '3 lista lovora'] });
+  expect(jest.mocked(Ingredient.findOne).mock.calls).toEqual([
+    [byName(/^[cčć]rvena\s+luka$/i)], [byName(/^mleko\s+2,8%$/i)], [byName(/^li[sš]ta\s+lovora$/i)],
+  ]);
+  expect(MeasurementUnit.findOneAndUpdate).toHaveBeenCalledTimes(1);
+  expect(MeasurementUnit.findOneAndUpdate).toHaveBeenCalledWith({ normalizedName: 'litar' }, expect.anything(), expect.anything());
+  expect(reportUnknownIngredients).toHaveBeenCalledWith({ ...input, ingredients: ['3 lista lovora'] });
+});
+
+it('does not create a known ingredient again after an admin renames it', async () => {
+  jest.mocked(Ingredient.findOne).mockReturnValueOnce(lean({ _id: 'renamed-ingredient', name: 'Mleko' }) as never);
+  await processRecipeIngredients({ ...input, ingredients: ['500 ml mlijeka'] });
+  expect(Ingredient.findOne).toHaveBeenCalledWith(byName(/^mlijeko$/i, /^mlijeka$/i, /^mleko$/i, /^mleka$/i));
+  expect(Ingredient.findOneAndUpdate).not.toHaveBeenCalled();
+  expect(MeasurementUnit.findOneAndUpdate).toHaveBeenCalledTimes(1);
+  expect(reportUnknownIngredients).not.toHaveBeenCalled();
+});
+
 it('recovers recognized ingredient and unit upserts after duplicate-key races', async () => {
   const duplicate = Object.assign(new Error('duplicate key'), { code: 11000 });
   jest.mocked(Ingredient.findOneAndUpdate).mockImplementationOnce(() => { throw duplicate; });
-  jest.mocked(Ingredient.findOne).mockReturnValueOnce(lean({ _id: 'existing-ingredient' }) as never);
+  jest.mocked(Ingredient.findOne).mockImplementation(((filter: object) =>
+    lean('normalizedName' in filter ? { _id: 'existing-ingredient' } : null)) as never);
   jest.mocked(MeasurementUnit.findOneAndUpdate).mockImplementationOnce(() => { throw duplicate; });
   jest.mocked(MeasurementUnit.findOne).mockReturnValueOnce(lean({ _id: 'existing-unit' }) as never);
 

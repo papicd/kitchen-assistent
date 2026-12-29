@@ -1,6 +1,7 @@
 import mongoose from 'mongoose';
 import { connectDB } from './db';
 import { HttpError } from './http';
+import { findIngredientByName } from './ingredient-names';
 import { Ingredient, IngredientReview, IngredientType, Notification, User } from './models';
 import { isSuperAdmin } from './super-admin';
 
@@ -101,9 +102,9 @@ export async function resolveIngredientReview(id: unknown, body: unknown, adminI
 
   try {
     const normalizedName = normalize([name, variant].filter(Boolean).join(' '));
-    let ingredient;
+    let ingredient = await findIngredientByName([normalizedName]);
     try {
-      ingredient = await Ingredient.findOneAndUpdate({ normalizedName }, {
+      ingredient ??= await Ingredient.findOneAndUpdate({ normalizedName }, {
         $setOnInsert: { name, normalizedName, variant, typeId: typeId ? new mongoose.Types.ObjectId(typeId) : null },
       }, { upsert: true, returnDocument: 'after' }).lean();
     } catch (error) {

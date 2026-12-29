@@ -7,8 +7,12 @@ const namePattern = /^[\p{L}\p{M}]+(?:[ '-][\p{L}\p{M}]+)*$/u;
 
 export type IngredientFragment = { query: string; start: number; end: number };
 
-// Only offer replacements when the ingredient name can be separated without guessing.
-export function ingredientFragment(value: string): IngredientFragment | null {
+/**
+ * Finds the ingredient name in a line of a recipe. Suggestions replace that text, so by default it is only
+ * returned when it can be separated without guessing. With `guess`, it can also be several words after a number
+ * without a known unit ("2 crvena luka") or contain other characters ("1 l mleko 2,8%").
+ */
+export function ingredientFragment(value: string, { guess = false } = {}): IngredientFragment | null {
   let start = 0;
   let end = value.length;
   const colon = value.indexOf(":");
@@ -29,7 +33,7 @@ export function ingredientFragment(value: string): IngredientFragment | null {
       const unit = value.slice(offset).match(unitStart)?.[0];
       if (unit) {
         offset += unit.length;
-      } else if (!spaces || /\s/.test(value.slice(offset).trim())) {
+      } else if (!spaces || (!guess && /\s/.test(value.slice(offset).trim()))) {
         return null;
       }
       start = offset;
@@ -38,6 +42,6 @@ export function ingredientFragment(value: string): IngredientFragment | null {
   while (start < end && /\s/u.test(value[start])) start++;
   while (end > start && /\s/u.test(value[end - 1])) end--;
   const query = value.slice(start, end);
-  if (!namePattern.test(query) || (query.match(/\p{L}/gu)?.length ?? 0) < 3) return null;
+  if ((!guess && !namePattern.test(query)) || (query.match(/\p{L}/gu)?.length ?? 0) < 3) return null;
   return { query, start, end };
 }

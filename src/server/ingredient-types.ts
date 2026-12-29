@@ -11,14 +11,14 @@ const MAX_QUERY_LENGTH = 100;
 type TypeRow = { _id: unknown; name: string };
 type IngredientRow = { _id: unknown; name: string; variant?: string | null; typeId?: unknown };
 
-const typeOutput = (type: TypeRow) => ({ id: String(type._id), name: type.name });
+export const typeOutput = (type: TypeRow) => ({ id: String(type._id), name: type.name });
 
-function objectId(value: unknown) {
+export function objectId(value: unknown) {
   if (typeof value !== 'string' || !/^[a-f\d]{24}$/i.test(value)) throw new HttpError(400, 'Neispravan ID');
   return new Types.ObjectId(value);
 }
 
-function field(body: unknown, key: string): unknown {
+export function field(body: unknown, key: string): unknown {
   return body && typeof body === 'object' && !Array.isArray(body) ? (body as Record<string, unknown>)[key] : undefined;
 }
 
@@ -32,7 +32,8 @@ function checkedName(body: unknown) {
 }
 
 const duplicateName = () => new HttpError(409, 'Tip sastojka sa ovim nazivom već postoji');
-const missingType = () => new HttpError(404, 'Tip sastojka nije pronađen');
+export const missingType = () => new HttpError(404, 'Tip sastojka nije pronađen');
+export const missingIngredient = () => new HttpError(404, 'Sastojak nije pronađen');
 
 async function saveUnique<T>(name: string, except: Types.ObjectId | null, save: () => Promise<T>) {
   const filter: Record<string, unknown> = { normalizedName: { $regex: `^${buildAccentInsensitivePattern(name)}$` } };
@@ -46,15 +47,15 @@ async function saveUnique<T>(name: string, except: Types.ObjectId | null, save: 
   }
 }
 
-async function audit(adminId: string, action: 'create' | 'update' | 'delete', type: TypeRow) {
+export async function audit(adminId: string, action: string, target: { _id: unknown; name: string }) {
   try {
     const admin = await User.findById(adminId).select('username').lean();
     await AuditLog.create({
-      adminId, adminUsername: admin?.username ?? '', action: `${action}_ingredient_type`,
-      targetId: String(type._id), targetName: type.name,
+      adminId, adminUsername: admin?.username ?? '', action,
+      targetId: String(target._id), targetName: target.name,
     });
   } catch (error) {
-    console.error('Failed to write ingredient type audit entry:', error);
+    console.error(`Failed to write ${action} audit entry:`, error);
   }
 }
 
@@ -76,7 +77,7 @@ export async function createIngredientType(body: unknown, adminId: string) {
   const name = checkedName(body);
   await connectDB();
   const type = await saveUnique(name, null, () => IngredientType.create({ name, normalizedName: normalize(name) }));
-  await audit(adminId, 'create', type);
+  await audit(adminId, 'create_ingredient_type', type);
   return typeOutput(type);
 }
 
@@ -88,7 +89,7 @@ export async function updateIngredientType(id: unknown, body: unknown, adminId: 
     typeId, { $set: { name, normalizedName: normalize(name) } }, { returnDocument: 'after' },
   ).lean().exec());
   if (!type) throw missingType();
-  await audit(adminId, 'update', type);
+  await audit(adminId, 'update_ingredient_type', type);
   return typeOutput(type);
 }
 
@@ -98,10 +99,10 @@ export async function deleteIngredientType(id: unknown, adminId: string) {
   const type = await IngredientType.findByIdAndDelete(typeId).lean();
   if (!type) throw missingType();
   await Ingredient.updateMany({ typeId }, { $set: { typeId: null } });
-  await audit(adminId, 'delete', type);
+  await audit(adminId, 'delete_ingredient_type', type);
 }
 
-export async function listCatalogIngredients(params: URLSearchParams) {
+export async function findCatalogIngredients(params: URLSearchParams) {
   const query = (params.get('query') ?? '').trim().normalize('NFC');
   if (query.length > MAX_QUERY_LENGTH) throw new HttpError(400, 'Neispravan upit');
   const type = params.get('type') ?? '';
@@ -109,7 +110,8 @@ export async function listCatalogIngredients(params: URLSearchParams) {
   const limit = pageParam(params, 'limit', 20, 50);
   const requestedPage = pageParam(params, 'page', 1);
   await connectDB();
-  const knownTypeIds = (await IngredientType.find().select('_id').lean()).map((row) => row._id);
+  const types = await IngredientType.find().select('name').lean();
+  const knownTypeIds = types.map((row) => row._id);
 
   const clauses: Record<string, unknown>[] = [];
   if (typeId) clauses.push({ typeId });
@@ -123,18 +125,24 @@ export async function listCatalogIngredients(params: URLSearchParams) {
   const total = await Ingredient.countDocuments(filter);
   const totalPages = Math.max(1, Math.ceil(total / limit));
   const page = Math.min(requestedPage, totalPages);
-  const ingredients = await Ingredient.find(filter).select('name variant typeId')
+  const rows = await Ingredient.find(filter).select('name variant typeId otherNames')
     .collation({ locale: 'sr_Latn' }).sort({ normalizedName: 1, _id: 1 })
     .skip((page - 1) * limit).limit(limit).lean();
   const known = new Set(knownTypeIds.map(String));
-  return { items: ingredients.map((row) => ingredientOutput(row, known.has(String(row.typeId)))), total, page, limit, totalPages };
+  const ingredients = rows.map((row) => ({ ...row, typeId: known.has(String(row.typeId)) ? row.typeId : null }));
+  return { ingredients, types, paging: { total, page, limit, totalPages } };
 }
 
-function ingredientOutput(row: IngredientRow, hasType: boolean) {
+export async function listCatalogIngredients(params: URLSearchParams) {
+  const { ingredients, paging } = await findCatalogIngredients(params);
+  return { items: ingredients.map(ingredientOutput), ...paging };
+}
+
+function ingredientOutput(row: IngredientRow) {
   return {
     id: String(row._id),
     name: [row.name, row.variant].filter(Boolean).join(' '),
-    typeId: hasType ? String(row.typeId) : null,
+    typeId: row.typeId ? String(row.typeId) : null,
   };
 }
 
@@ -145,6 +153,6 @@ export async function assignIngredientType(id: unknown, body: unknown) {
   await connectDB();
   if (typeId && !await IngredientType.exists({ _id: typeId })) throw missingType();
   const ingredient = await Ingredient.findByIdAndUpdate(ingredientId, { $set: { typeId } }, { returnDocument: 'after' }).lean();
-  if (!ingredient) throw new HttpError(404, 'Sastojak nije pronađen');
-  return ingredientOutput(ingredient, typeId !== null);
+  if (!ingredient) throw missingIngredient();
+  return ingredientOutput(ingredient);
 }

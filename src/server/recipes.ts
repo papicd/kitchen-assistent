@@ -172,6 +172,8 @@ function queryTypes(params: URLSearchParams) { return typeIds((params.get('typeI
 type GroceryTerm = { text: string; names: string[] };
 
 async function resolveGroceries(groceryTerms: string[]): Promise<GroceryTerm[]> {
+  // Bounds the whole query, so a single ingredient can still use a long list of alternative names.
+  const nameLimit = Math.floor(2048 / Math.min(groceryTerms.length, 32));
   const resolved = await Promise.all(groceryTerms.map(async (term, index) => {
     // Bound catalog work without changing the existing behavior for excess or long terms.
     if (index >= 32 || term.length > 128) return { text: term, names: [term] };
@@ -187,9 +189,9 @@ async function resolveGroceries(groceryTerms: string[]): Promise<GroceryTerm[]> 
     const canonical = [row.name, row.variant].filter(Boolean).join(' ');
     const names = [canonical, ...(Array.isArray(row.otherNames) ? row.otherNames : [])]
       .filter((name): name is string => typeof name === 'string' && Boolean(name.trim()));
-    if (names.length > 64 || names.some((name) => name.length > 128)) return { text: term, names: [term] };
     if (!names.some((name) => normalizeSearchText(name.trim()) === identity)) return { text: term, names: [term] };
-    return { text: term, names: [...new Set([term, ...names])] };
+    const usable = names.filter((name) => name.length <= 128);
+    return { text: term, names: [...new Set([term, ...usable])].slice(0, nameLimit) };
   }));
   return resolved;
 }

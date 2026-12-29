@@ -30,6 +30,7 @@ beforeEach(() => {
   jest.mocked(Notification.updateOne).mockResolvedValue({} as never);
   jest.mocked(IngredientReview.updateOne).mockResolvedValue({} as never);
   jest.mocked(Ingredient.findOneAndUpdate).mockReturnValue(lean({ _id: ingredientId }) as never);
+  jest.mocked(Ingredient.findOne).mockReturnValue(lean(null) as never);
 });
 
 it('preserves raw text, deduplicates normalized input and persistently notifies admins', async () => {
@@ -89,8 +90,18 @@ it('approves with Serbian normalization and optional variant without overwriting
 
 it('reuses an ingredient created concurrently', async () => {
   jest.mocked(Ingredient.findOneAndUpdate).mockImplementationOnce(() => { throw Object.assign(new Error('duplicate key'), { code: 11000 }); });
-  jest.mocked(Ingredient.findOne).mockReturnValueOnce(lean({ _id: ingredientId }) as never);
+  jest.mocked(Ingredient.findOne).mockImplementation(((filter: object) =>
+    lean('normalizedName' in filter ? { _id: ingredientId } : null)) as never);
   await resolveIngredientReview(reviewId, { action: 'approve', name: 'Luk' }, adminId);
+  expect(IngredientReview.updateOne).toHaveBeenCalledWith(expect.objectContaining({ _id: reviewId }), { $set: { ingredientId } });
+});
+
+it('links an approved name to the ingredient that already has it as an alternative', async () => {
+  jest.mocked(Ingredient.findOne).mockReturnValueOnce(lean({ _id: ingredientId }) as never);
+  await resolveIngredientReview(reviewId, { action: 'approve', name: 'Brašna' }, adminId);
+  const names = { $in: [/^bra[sš]na$/i] };
+  expect(Ingredient.findOne).toHaveBeenCalledWith({ $or: [{ normalizedName: names }, { otherNames: names }] });
+  expect(Ingredient.findOneAndUpdate).not.toHaveBeenCalled();
   expect(IngredientReview.updateOne).toHaveBeenCalledWith(expect.objectContaining({ _id: reviewId }), { $set: { ingredientId } });
 });
 

@@ -80,6 +80,26 @@ export type PaginatedCatalogIngredients = {
   totalPages: number;
 };
 
+export type IngredientInput = {
+  name: string;
+  variant: string | null;
+  typeId: string | null;
+  otherNames: string[];
+};
+
+export type IngredientDetails = IngredientInput & {
+  id: string;
+};
+
+export type PaginatedIngredients = {
+  items: IngredientDetails[];
+  types: IngredientType[];
+  total: number;
+  page: number;
+  limit: number;
+  totalPages: number;
+};
+
 export type RecipeAuthor = {
   id: string;
   firstName: string;

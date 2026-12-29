@@ -1,4 +1,5 @@
 import { Ingredient, MeasurementUnit } from './models';
+import { findIngredientByName } from './ingredient-names';
 import { reportUnknownIngredients } from './ingredient-review';
 import { knownIngredientOtherNames, recognizeIngredient, type RecognizedUnit } from './ingredient-recognition';
 import { ingredientFragment } from '../lib/ingredient-autocomplete';
@@ -15,12 +16,12 @@ export async function upsertCatalogIngredient(ingredient: { name: string; varian
   const cleanName = ingredient.name.trim().normalize('NFC');
   const cleanVariant = ingredient.variant?.trim().normalize('NFC') || null;
   const key = normalizedName([cleanName, cleanVariant].filter(Boolean).join(' '));
+  const otherNames = cleanVariant ? [] : knownIngredientOtherNames(cleanName);
+  // Admins can rename ingredients, so one that has any of these names is the same ingredient.
+  if (await findIngredientByName([key, ...otherNames])) return;
   try {
     const ingredient = await Ingredient.findOneAndUpdate({ normalizedName: key }, {
-      $setOnInsert: {
-        name: cleanName, normalizedName: key, variant: cleanVariant,
-        otherNames: cleanVariant ? [] : knownIngredientOtherNames(cleanName),
-      },
+      $setOnInsert: { name: cleanName, normalizedName: key, variant: cleanVariant, otherNames },
     }, { upsert: true, returnDocument: 'after' }).lean();
     if (!ingredient) throw new Error('Ingredient could not be found after upsert');
   } catch (error) {
@@ -66,7 +67,8 @@ export async function processRecipeIngredients(input: {
   }
 
   const unknownCandidates = unknownIngredients.map((text) => {
-    const fragment = ingredientFragment(text);
+    // Only exact catalog names are accepted below, so a wrong guess just leads to a review.
+    const fragment = ingredientFragment(text, { guess: true });
     const name = normalizedName(fragment?.query ?? text);
     const probe = fragment && (fragment.start > 0 || fragment.end < text.length)
       ? recognizeIngredient(text.slice(0, fragment.start) + 'Brašno' + text.slice(fragment.end))
@@ -74,7 +76,7 @@ export async function processRecipeIngredients(input: {
     return { text, name, unit: probe?.recognized ? probe.unit : null };
   });
   const uniqueUnknownNames = [...new Set(unknownCandidates.map(({ name }) => name))];
-  const catalogLookups = uniqueUnknownNames.map((name) => Ingredient.findOne({ normalizedName: name }).lean());
+  const catalogLookups = uniqueUnknownNames.map((name) => findIngredientByName([name]));
   const [catalogResults, lookupResults] = await Promise.all([
     Promise.allSettled(catalogOperations),
     Promise.allSettled(catalogLookups),

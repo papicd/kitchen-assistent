@@ -340,6 +340,9 @@ export default function AdminUsersPage() {
       create_ingredient_type: t("auditActionCreateIngredientType"),
       update_ingredient_type: t("auditActionUpdateIngredientType"),
       delete_ingredient_type: t("auditActionDeleteIngredientType"),
+      create_ingredient: t("auditActionCreateIngredient"),
+      update_ingredient: t("auditActionUpdateIngredient"),
+      delete_ingredient: t("auditActionDeleteIngredient"),
     };
     return map[action] ?? action;
   }

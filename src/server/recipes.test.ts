@@ -393,4 +393,20 @@ describe('alias-aware recipe ingredient search', () => {
       { ingredients: /unknown34/i }, { title: new RegExp('x'.repeat(129), 'i') },
     ]) });
   });
+
+  it('uses long lists of alternative names within a bounded query', async () => {
+    const tooLong = 'y'.repeat(129);
+    const row = { name: 'Mlijeko', variant: null, otherNames: [tooLong, ...Array.from({ length: 100 }, (_, i) => `naziv ${i}`)] };
+    jest.mocked(Ingredient.find).mockReturnValue({ select: () => ({ limit: () => ({ lean: async () => [row] }) }) } as never);
+    const searchedNames = async (terms: string[]) => {
+      await executeRecipes('GET', ['search'], new URLSearchParams(terms.map((term) => ['ingredient', term])), {}, null);
+      const [filter] = jest.mocked(Recipe.find).mock.lastCall as unknown as [{ $or: { ingredients?: RegExp }[] }];
+      return filter.$or.flatMap((clause) => clause.ingredients ? [clause.ingredients.source] : []);
+    };
+
+    const names = await searchedNames(['mlijeko']);
+    expect(names).toEqual(expect.arrayContaining(['mlijeko', 'na[zž]iv 0', 'na[zž]iv 99']));
+    expect(names).not.toContain(tooLong);
+    expect(await searchedNames(Array.from({ length: 32 }, (_, i) => `naziv ${i}`))).toHaveLength(2048);
+  });
 });

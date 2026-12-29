@@ -19,3 +19,19 @@ it.each(["200 g br", "200 mystery bra", "200 mystery crni luk", "bra: po ukusu",
     expect(ingredientFragment(text)).toBeNull();
   },
 );
+
+it.each([
+  ["2 crvena luka", "crvena luka", "2 brašno"],
+  ["1 l mleko 2,8%", "mleko 2,8%", "1 l brašno"],
+  ["mleko 2,8%: 1 l", "mleko 2,8%", "brašno: 1 l"],
+  [" 500 g brašno  tip 500 ", "brašno  tip 500", " 500 g brašno "],
+  ["200 g bra", "bra", "200 g brašno"],
+])("separates the likely ingredient in %s only when guessing", (text, query, expected) => {
+  const fragment = ingredientFragment(text, { guess: true });
+  expect(fragment?.query).toBe(query);
+  expect(text.slice(0, fragment!.start) + "brašno" + text.slice(fragment!.end)).toBe(expected);
+});
+
+it.each(["200 g br", "7up", "bra: po ukusu", "100 g: bra: x"])("finds no ingredient in %s even when guessing", (text) => {
+  expect(ingredientFragment(text, { guess: true })).toBeNull();
+});

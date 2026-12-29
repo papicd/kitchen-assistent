@@ -28,20 +28,22 @@ describe("Sidebar recipe and admin navigation", () => {
     expect(links[allRecipes + 1]).toHaveAttribute("href", "/user-recipes");
     expect(links[allRecipes + 1]).toHaveAttribute("aria-current", "page");
     expect(within(sidebar).queryByRole("link", { name: "ingredients" })).not.toBeInTheDocument();
+    expect(within(sidebar).queryByRole("link", { name: "ingredientReviewTitle" })).not.toBeInTheDocument();
   });
 
-  it.each([false, true])("shows the ingredients entry only to admins (isAdmin=%s)", (isAdmin) => {
+  it.each([false, true])("shows ingredients to every user and their review only to admins (isAdmin=%s)", (isAdmin) => {
     jest.mocked(useAuth).mockReturnValue({
       user: { username: "test", isAdmin }, token: "token", isLoggedIn: true,
     } as ReturnType<typeof useAuth>);
     render(<Sidebar />);
 
     const sidebar = screen.getByRole("complementary");
-    const ingredients = within(sidebar).queryByRole("link", { name: "ingredients" });
+    expect(within(sidebar).getByRole("link", { name: "ingredients" })).toHaveAttribute("href", "/ingredients");
+    const review = within(sidebar).queryByRole("link", { name: "ingredientReviewTitle" });
     if (isAdmin) {
-      expect(ingredients).toHaveAttribute("href", "/admin/ingredients");
+      expect(review).toHaveAttribute("href", "/admin/ingredients");
     } else {
-      expect(ingredients).not.toBeInTheDocument();
+      expect(review).not.toBeInTheDocument();
     }
     expect(within(sidebar).getByRole("link", { name: "userRecipes" })).toHaveAttribute("href", "/user-recipes");
   });
