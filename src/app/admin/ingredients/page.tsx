@@ -69,7 +69,7 @@ function ReviewCard({ item, types, busy, onResolve }: {
 }
 
 export default function IngredientReviewPage() {
-  const { user, token, isLoggedIn, showApiError, showSuccess } = useAuth();
+  const { user, token, isLoggedIn, authLoading, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
   const [items, setItems] = useState<Review[]>([]);
   const [types, setTypes] = useState<IngredientType[]>([]);
@@ -102,14 +102,14 @@ export default function IngredientReviewPage() {
     }
   }
 
-  if (!isLoggedIn || !user?.isAdmin) {
+  if (!authLoading && (!isLoggedIn || !user?.isAdmin)) {
     return <main className={pageStyles.page}><section className={pageStyles.card}><h1>{t("profileNotAvailable")}</h1></section></main>;
   }
   return (
     <main className={pageStyles.page}>
       <header className={pageStyles.pageHeader}><div><h1>{t("ingredientReviewTitle")}</h1><p>{t("ingredientReviewDescription")}</p></div></header>
       <section className={pageStyles.card}>
-        {loading ? <PageSpinner label={t("loadingProfile")} /> : null}
+        {loading ? <PageSpinner label={t("loadingCatalogIngredients")} /> : null}
         {!loading && loadError ? <p role="alert">{t("ingredientReviewLoadFailed")}</p> : null}
         {!loading && !loadError && items.length === 0 ? <p>{t("ingredientReviewEmpty")}</p> : null}
         {items.map((item) => <ReviewCard key={item.id} item={item} types={types} busy={busyId !== null} onResolve={resolve} />)}

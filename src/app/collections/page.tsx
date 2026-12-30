@@ -17,7 +17,7 @@ import { useTranslation } from "../../lib/useTranslation";
 import styles from "../page.module.scss";
 
 export default function CollectionsPage() {
-  const { token, isLoggedIn, showApiError, showSuccess } = useAuth();
+  const { token, isLoggedIn, authLoading, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
   const [savedRecipes, setSavedRecipes] = useState<RecipeListItem[]>([]);
   const [collections, setCollections] = useState<RecipeCollection[]>([]);
@@ -28,6 +28,7 @@ export default function CollectionsPage() {
   const [renameDrafts, setRenameDrafts] = useState<Record<string, string>>({});
 
   useEffect(() => {
+    if (authLoading) return;
     if (!token || !isLoggedIn) {
       setLoading(false);
       return;
@@ -46,7 +47,7 @@ export default function CollectionsPage() {
         showApiError(err, t("cannotLoadRecipe"));
       })
       .finally(() => setLoading(false));
-  }, [isLoggedIn, showApiError, token, t]);
+  }, [authLoading, isLoggedIn, showApiError, token, t]);
 
   const savedById = useMemo(
     () => new Map(savedRecipes.map((recipe) => [recipe.id, recipe])),
@@ -123,7 +124,7 @@ export default function CollectionsPage() {
     }
   }
 
-  if (!isLoggedIn) {
+  if (!authLoading && !isLoggedIn) {
     return (
       <main className={styles.page}>
         <section className={styles.card}>

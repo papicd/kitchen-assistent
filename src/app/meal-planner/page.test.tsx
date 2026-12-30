@@ -27,8 +27,8 @@ it("loads collections on opening the filter, not when loading the planner", asyn
   const user = userEvent.setup();
   render(<MealPlannerPage />);
   await waitFor(() => expect(getSavedRecipes).toHaveBeenCalledWith("token"));
+  const filter = await screen.findByRole("combobox", { name: "mealPlannerCollectionFilter" });
   expect(getRecipeCollections).not.toHaveBeenCalled();
-  const filter = screen.getByRole("combobox", { name: "mealPlannerCollectionFilter" });
   await user.click(filter);
   expect(await screen.findByRole("option", { name: "Dinners" })).toBeInTheDocument();
   await user.click(screen.getByRole("option", { name: "Dinners" }));
@@ -46,7 +46,7 @@ it("reports collection loading errors and retries on reopening", async () => {
   jest.mocked(getRecipeCollections).mockRejectedValueOnce(error).mockResolvedValueOnce([]);
   const user = userEvent.setup();
   render(<MealPlannerPage />);
-  const filter = screen.getByRole("combobox", { name: "mealPlannerCollectionFilter" });
+  const filter = await screen.findByRole("combobox", { name: "mealPlannerCollectionFilter" });
   await user.click(filter);
   await waitFor(() => expect(showApiError).toHaveBeenCalledWith(error, "cannotLoadRecipe"));
   await user.click(filter);

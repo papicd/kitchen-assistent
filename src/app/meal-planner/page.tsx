@@ -31,7 +31,7 @@ const TOTAL_WEEKLY_SLOTS = 7 * MEAL_PLANNER_SLOTS.length;
 const SHOPPING_LIST_PREVIEW_LIMIT = 18;
 
 export default function MealPlannerPage() {
-  const { token, user, isLoggedIn, showApiError, showSuccess } = useAuth();
+  const { token, user, isLoggedIn, authLoading, showApiError, showSuccess } = useAuth();
   const { t, language } = useTranslation();
   const currentWeekStart = useMemo(() => toDateKey(startOfPlannerWeek(new Date())), []);
   const [weekStart, setWeekStart] = useState(currentWeekStart);
@@ -46,6 +46,7 @@ export default function MealPlannerPage() {
   const collectionRequest = useRef(0);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!token || !isLoggedIn) {
       setSavedRecipes([]);
       setCollections([]);
@@ -72,7 +73,7 @@ export default function MealPlannerPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; requestRef.current++; };
-  }, [isLoggedIn, showApiError, t, token]);
+  }, [authLoading, isLoggedIn, showApiError, t, token]);
 
   async function loadCollections() {
     if (!token) return;
@@ -294,6 +295,24 @@ export default function MealPlannerPage() {
     setWeekStart((current) => toDateKey(addDays(createDateFromKey(current), offsetDays)));
   }
 
+  const pageHeader = (
+    <header className={sharedStyles.pageHeader}>
+      <div>
+        <h1>{t("mealPlannerTitle")}</h1>
+        <p>{t("mealPlannerDescription")}</p>
+      </div>
+    </header>
+  );
+
+  if (loading) {
+    return (
+      <main className={sharedStyles.page}>
+        {pageHeader}
+        <PageSpinner label={t("loadingMyRecipes")} size="lg" />
+      </main>
+    );
+  }
+
   if (!isLoggedIn) {
     return (
       <main className={sharedStyles.page}>
@@ -310,12 +329,7 @@ export default function MealPlannerPage() {
 
   return (
     <main className={sharedStyles.page}>
-      <header className={sharedStyles.pageHeader}>
-        <div>
-          <h1>{t("mealPlannerTitle")}</h1>
-          <p>{t("mealPlannerDescription")}</p>
-        </div>
-      </header>
+      {pageHeader}
 
       <section className={`${sharedStyles.card} ${styles.introCard}`}>
         <div>
@@ -391,9 +405,8 @@ export default function MealPlannerPage() {
       </section>
 
       {error ? <p className={sharedStyles.error}>{error}</p> : null}
-      {loading ? <PageSpinner label={t("loadingMyRecipes")} size="lg" /> : null}
 
-      {!loading && savedRecipes.length === 0 ? (
+      {savedRecipes.length === 0 ? (
         <section className={`${sharedStyles.card} ${styles.emptyCard}`}>
           <h2>{t("mealPlannerEmptySavedTitle")}</h2>
           <p>{t("mealPlannerEmptySavedDescription")}</p>
@@ -403,7 +416,7 @@ export default function MealPlannerPage() {
         </section>
       ) : null}
 
-      {!loading && savedRecipes.length > 0 ? (
+      {savedRecipes.length > 0 ? (
         <>
           {filteredRecipes.length === 0 ? (
             <section className={`${sharedStyles.card} ${styles.emptyCard}`}>

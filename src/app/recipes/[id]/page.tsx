@@ -80,7 +80,7 @@ function extractStepOrder(text: string) {
 export default function RecipeDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { user, token, isLoggedIn, showApiError, showSuccess } = useAuth();
+  const { user, token, isLoggedIn, authLoading, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
   const [recipe, setRecipe] = useState<RecipeDetails | null>(null);
   const [error, setError] = useState("");
@@ -103,6 +103,7 @@ export default function RecipeDetailsPage() {
   }, [token, isLoggedIn, params.id]);
 
   useEffect(() => {
+    if (authLoading) return;
     let active = true;
     getRecipe(params.id, token)
       .then((result) => {
@@ -118,7 +119,7 @@ export default function RecipeDetailsPage() {
         showApiError(detailsError, t("cannotLoadRecipe"));
       });
     return () => { active = false; };
-  }, [params.id, showApiError, token, t]);
+  }, [authLoading, params.id, showApiError, token, t]);
 
   useEffect(() => {
     let active = true;
@@ -280,7 +281,7 @@ export default function RecipeDetailsPage() {
       <main className={`${pageStyles.page} ${styles.pageShell}`}>
         {error ? <p className={pageStyles.error}>{error}</p> : null}
         {!recipe && !error ? (
-          <PageSpinner label={t('loadingRecipeDetails')} />
+          <PageSpinner fullPage label={t('loadingRecipeDetails')} />
         ) : null}
         {recipe ? (
           <article className={styles.recipeCard}>

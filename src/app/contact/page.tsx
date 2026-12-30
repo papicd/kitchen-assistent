@@ -2,6 +2,7 @@
 
 import { FormEvent, useState } from "react";
 import { Icon } from "@/components/Icon";
+import { PageSpinner } from "@/components/PageSpinner";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/useTranslation";
 import styles from "../page.module.scss";
@@ -88,6 +89,7 @@ export default function ContactPage() {
             </button>
           </form>
         </section>
+        {sending ? <PageSpinner overlay label={t("sending")} /> : null}
       </div>
     </main>
   );

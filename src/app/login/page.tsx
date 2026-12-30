@@ -1,9 +1,10 @@
 "use client";
 
-import { FormEvent } from "react";
+import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "../../components/Icon";
+import { PageSpinner } from "../../components/PageSpinner";
 import { login } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useTranslation } from "../../lib/useTranslation";
@@ -13,9 +14,11 @@ export default function LoginPage() {
   const router = useRouter();
   const { saveAuth, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setIsSubmitting(true);
 
     const formData = new FormData(event.currentTarget);
 
@@ -26,8 +29,10 @@ export default function LoginPage() {
       );
       saveAuth(auth);
       showSuccess(t("signedIn"));
+      // Keep the spinner until the home page replaces this one.
       router.push("/");
     } catch (loginError) {
+      setIsSubmitting(false);
       showApiError(loginError, t("loginFailed"));
     }
   }
@@ -60,13 +65,14 @@ export default function LoginPage() {
             <p className={styles.authLinkRow}>
               <Link href="/forgot-password">{t("forgotPasswordLink")}</Link>
             </p>
-            <button className={styles.button}>{t("loginButton")}</button>
+            <button className={styles.button} disabled={isSubmitting}>{t("loginButton")}</button>
           </form>
 
           <p className={styles.authFooter}>
             {t("noAccount")} <Link href="/signup">{t("registerNow")}</Link>
           </p>
         </section>
+        {isSubmitting ? <PageSpinner overlay label={t("pleaseWait")} /> : null}
       </div>
     </main>
   );

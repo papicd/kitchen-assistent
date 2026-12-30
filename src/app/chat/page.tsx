@@ -28,7 +28,7 @@ function formatTime(dateStr: string) {
 }
 
 export default function ChatPage() {
-  const { token, isLoggedIn, user, showApiError } = useAuth();
+  const { token, isLoggedIn, authLoading, user, showApiError } = useAuth();
   const { t } = useTranslation();
   const router = useRouter();
   const [conversations, setConversations] = useState<ChatConversation[]>([]);
@@ -48,6 +48,7 @@ export default function ChatPage() {
   }, [token]);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!token || !isLoggedIn) {
       setLoading(false);
       return;
@@ -57,9 +58,9 @@ export default function ChatPage() {
       .then((res) => setConversations(res.conversations))
       .catch((err) => showApiError(err, t("cannotLoadConversations")))
       .finally(() => setLoading(false));
-  }, [isLoggedIn, showApiError, t, token]);
+  }, [authLoading, isLoggedIn, showApiError, t, token]);
 
-  if (!isLoggedIn) {
+  if (!authLoading && !isLoggedIn) {
     return (
       <main className={pageStyles.page}>
         <section className={pageStyles.card}>

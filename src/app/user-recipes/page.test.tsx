@@ -66,6 +66,18 @@ describe("user recipes browse", () => {
     })));
   });
 
+  it("keeps the current recipes under the spinner while new filters load", async () => {
+    render(<UserRecipesPage />);
+    expect(screen.getByRole("status")).toHaveTextContent("loadingRecipes");
+    expect(screen.queryByText("recipesFound")).not.toBeInTheDocument();
+    expect(await screen.findByText("Recipe 1")).toBeInTheDocument();
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    jest.mocked(getUserRecipesPage).mockReturnValue(new Promise(() => {}));
+    fireEvent.change(screen.getByLabelText("groceriesFilterLabel"), { target: { value: "egg" } });
+    expect(await screen.findByRole("status")).toHaveTextContent("loadingRecipes");
+    expect(screen.getByText("Recipe 1")).toBeInTheDocument();
+  });
+
   it("renders a browse error for guests", async () => {
     jest.mocked(getUserRecipesPage).mockRejectedValue(new Error("network"));
     render(<UserRecipesPage />);

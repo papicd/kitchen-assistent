@@ -33,13 +33,9 @@
  * ------------------------------------------------------------------------- */
 
 .results {
+  position: relative;
   display: grid;
   gap: 16px;
-  transition: opacity var(--transition-fast);
-}
-
-.stale {
-  opacity: 0.55;
 }
 
 .list {

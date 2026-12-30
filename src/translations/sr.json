@@ -520,6 +520,7 @@
   "notificationsMarkedRead": "Sva obaveštenja su označena kao pročitana.",
   "markAllAsRead": "Označi sve kao pročitano",
   "noNotifications": "Trenutno nema obaveštenja.",
+  "loadingNotifications": "Učitavanje obaveštenja...",
   "notificationCommentTitle": "Novi komentar na tvoj recept",
   "notificationFollowedPostTitle": "Autor kog pratiš je objavio novi recept",
   "notificationFollowTitle": "Novi pratilac",

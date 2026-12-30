@@ -22,10 +22,10 @@ const COLLAPSED_NAMES = 10;
 const fullName = ({ name, variant }: IngredientInput) => [name, variant].filter(Boolean).join(" ");
 
 export default function IngredientsPage() {
-  const { isLoggedIn } = useAuth();
+  const { isLoggedIn, authLoading } = useAuth();
   const { t } = useTranslation();
 
-  if (isLoggedIn) return <IngredientCatalog />;
+  if (authLoading || isLoggedIn) return <IngredientCatalog />;
 
   return (
     <main className={pageStyles.page}>
@@ -208,9 +208,10 @@ function IngredientCatalog() {
       {failed && !loading ? <p className={pageStyles.error}>{t("cannotLoadCatalogIngredients")}</p> : null}
 
       {result && !failed ? (
-        <div className={`${styles.results} ${loading ? styles.stale : ""}`} aria-busy={loading}>
+        <div className={styles.results}>
+          {loading ? <PageSpinner overlay label={t("loadingCatalogIngredients")} /> : null}
           <p className={pageStyles.muted}>{summary(result)}</p>
-          <ul className={styles.list}>
+          <ul className={styles.list} aria-busy={loading}>
             {result.items.map((ingredient) => (
               <IngredientItem
                 key={ingredient.id}

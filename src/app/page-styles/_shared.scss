@@ -144,6 +144,7 @@
  * ------------------------------------------------------------------------- */
 
 .authShell {
+  position: relative;
   min-height: calc(100dvh - 140px);
   display: grid;
   place-items: center;
@@ -709,6 +710,7 @@ a.recipeCard > :nth-last-child(2) {
 
 .formCard {
   @include card-surface;
+  position: relative;
   max-width: 780px;
   padding: 32px;
 }

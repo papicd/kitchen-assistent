@@ -56,6 +56,8 @@ type AuthContextValue = {
   user: User | null;
   token: string | null;
   isLoggedIn: boolean;
+  /** True until the saved session has been read, so "no token" is not yet "guest". */
+  authLoading: boolean;
   language: 'en' | 'sr';
   setLanguage: (lang: 'en' | 'sr') => void;
   saveAuth: (auth: AuthResponse) => void;
@@ -81,6 +83,7 @@ function isJwtExpired(jwt: string) {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [toast, setToast] = useState<ToastState | null>(null);
   const [errorDialog, setErrorDialog] = useState<ErrorDialogState | null>(null);
   const [language, setLanguageState] = useState<'en' | 'sr'>('sr');
@@ -146,6 +149,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const savedUser = localStorage.getItem("authUser");
     const savedLanguage = localStorage.getItem("language") as 'en' | 'sr' | null;
 
+    setAuthLoading(false);
+
     if (savedLanguage) {
       setLanguageState(savedLanguage);
     }
@@ -199,6 +204,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       token,
       isLoggedIn: Boolean(user && token),
+      authLoading,
       language,
       setLanguage,
       saveAuth(auth) {
@@ -214,7 +220,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       showApiError,
       closeErrorDialog,
     }),
-    [closeErrorDialog, logout, logoutOnExpiry, showApiError, showSuccess, showToast, user, token, language, setLanguage],
+    [closeErrorDialog, logout, logoutOnExpiry, showApiError, showSuccess, showToast, user, token, authLoading, language, setLanguage],
   );
 
   return (

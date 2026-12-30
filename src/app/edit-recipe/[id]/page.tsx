@@ -33,7 +33,7 @@ function parseTextList(value: string, separator: RegExp) {
 export default function EditRecipePage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
-  const { user, token, isLoggedIn, showApiError, showSuccess } = useAuth();
+  const { user, token, isLoggedIn, authLoading, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
   const [recipe, setRecipe] = useState<RecipeDetails | null>(null);
   const [loading, setLoading] = useState(true);
@@ -352,10 +352,10 @@ export default function EditRecipePage() {
     }
   }
 
-  if (loading) {
+  if (authLoading || (isLoggedIn && loading)) {
     return (
       <main className={styles.page}>
-        <PageSpinner label={t('loadingRecipeDetails')} />
+        <PageSpinner fullPage label={t('loadingRecipeDetails')} />
       </main>
     );
   }
@@ -632,6 +632,7 @@ export default function EditRecipePage() {
           <button className={styles.button} disabled={submitting}>
             {submitting ? t('savingChanges') : t('saveChangesButton')}
           </button>
+          {submitting ? <PageSpinner overlay label={t('savingChanges')} /> : null}
         </form>
       </main>
     </>

@@ -61,6 +61,20 @@ describe("public recipe details", () => {
     expect(addRecipeComment).not.toHaveBeenCalled();
   });
 
+  it("waits for the saved session, so the recipe is requested only once", async () => {
+    const restoring = { token: null, user: null, isLoggedIn: false, authLoading: true, showApiError, showSuccess };
+    jest.mocked(useAuth).mockReturnValue(restoring as unknown as ReturnType<typeof useAuth>);
+    const { rerender } = render(<RecipeDetailsPage />);
+    expect(getRecipe).not.toHaveBeenCalled();
+    jest.mocked(useAuth).mockReturnValue({
+      ...restoring, token: "token", user: author, isLoggedIn: true, authLoading: false,
+    } as unknown as ReturnType<typeof useAuth>);
+    rerender(<RecipeDetailsPage />);
+    await screen.findByRole("heading", { name: "Test recipe" });
+    expect(getRecipe).toHaveBeenCalledTimes(1);
+    expect(getRecipe).toHaveBeenCalledWith(recipe.id, "token");
+  });
+
   it("allows a signed-in non-author to rate and comment", async () => {
     jest.mocked(useAuth).mockReturnValue({
       token: "token", user: { id: "507f1f77bcf86cd799439013", isAdmin: false },

@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import Link from "next/link";
 import { Icon } from "../../components/Icon";
+import { PageSpinner } from "../../components/PageSpinner";
 import { forgotPassword } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useTranslation } from "../../lib/useTranslation";
@@ -64,6 +65,7 @@ export default function ForgotPasswordPage() {
             <Link href="/login">{t("backToLogin")}</Link>
           </p>
         </section>
+        {isSubmitting ? <PageSpinner overlay label={t("sending")} /> : null}
       </div>
     </main>
   );

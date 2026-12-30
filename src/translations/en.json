@@ -520,6 +520,7 @@
   "notificationsMarkedRead": "All notifications marked as read.",
   "markAllAsRead": "Mark all as read",
   "noNotifications": "No notifications yet.",
+  "loadingNotifications": "Loading notifications...",
   "notificationCommentTitle": "New comment on your recipe",
   "notificationFollowedPostTitle": "A followed author published a new recipe",
   "notificationFollowTitle": "You have a new follower",

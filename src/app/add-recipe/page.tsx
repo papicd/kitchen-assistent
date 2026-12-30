@@ -16,6 +16,7 @@ import {
 } from "react";
 import { Icon, IconName } from "../../components/Icon";
 import { IngredientAutocomplete } from "../../components/IngredientAutocomplete";
+import { PageSpinner } from "../../components/PageSpinner";
 import { RecipeTypeBadges } from "../../components/RecipeTypeBadges";
 import { RecipeTypeMultiSelect } from "../../components/RecipeTypeMultiSelect";
 import { SuccessDialog } from "../../components/SuccessDialog";
@@ -127,7 +128,7 @@ function FormSection({ id, step, icon, title, hint, badge, complete, invalid, ch
 
 export default function AddRecipePage() {
   const router = useRouter();
-  const { token, isLoggedIn, showApiError, showSuccess } = useAuth();
+  const { token, isLoggedIn, authLoading, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
 
   const [title, setTitle] = useState("");
@@ -612,6 +613,14 @@ export default function AddRecipePage() {
     } finally {
       setIsSubmitting(false);
     }
+  }
+
+  if (authLoading) {
+    return (
+      <main className={styles.page}>
+        <PageSpinner fullPage />
+      </main>
+    );
   }
 
   if (!isLoggedIn) {
@@ -1246,11 +1255,7 @@ export default function AddRecipePage() {
               ) : null}
 
               <button type="submit" className={styles.submitButton} disabled={isSubmitting}>
-                {isSubmitting ? (
-                  <span className={styles.spinner} aria-hidden="true" />
-                ) : (
-                  <Icon name="send" size={18} />
-                )}
+                <Icon name="send" size={18} />
                 {isSubmitting ? t("savingRecipe") : t("saveRecipeButton")}
               </button>
               <p className={styles.publishHint}>
@@ -1258,6 +1263,7 @@ export default function AddRecipePage() {
               </p>
             </div>
           </aside>
+          {isSubmitting ? <PageSpinner overlay label={t("savingRecipe")} /> : null}
         </form>
       </main>
     </>

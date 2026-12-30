@@ -40,13 +40,13 @@ type TypeDeleteConfirm = {
 };
 
 export default function AdminUsersPage() {
-  const { user, token, isLoggedIn, showApiError, showSuccess } = useAuth();
+  const { user, token, isLoggedIn, authLoading, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState<AdminTab>("stats");
 
   // ── Users tab ──────────────────────────────────────────────────
   const [users, setUsers] = useState<AdminUser[]>([]);
-  const [loadingUsers, setLoadingUsers] = useState(false);
+  const [loadingUsers, setLoadingUsers] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [busyAdminId, setBusyAdminId] = useState<string | null>(null);
   const [usersError, setUsersError] = useState("");
@@ -59,7 +59,7 @@ export default function AdminUsersPage() {
 
   // ── Recipe types tab ───────────────────────────────────────────
   const [recipeTypes, setRecipeTypes] = useState<RecipeType[]>([]);
-  const [loadingTypes, setLoadingTypes] = useState(false);
+  const [loadingTypes, setLoadingTypes] = useState(true);
   const [typesError, setTypesError] = useState("");
   const [creatingType, setCreatingType] = useState(false);
   const [newTypeName, setNewTypeName] = useState("");
@@ -75,22 +75,22 @@ export default function AdminUsersPage() {
 
   // ── Stats tab ──────────────────────────────────────────────────
   const [stats, setStats] = useState<AdminStats | null>(null);
-  const [loadingStats, setLoadingStats] = useState(false);
+  const [loadingStats, setLoadingStats] = useState(true);
   const [statsError, setStatsError] = useState("");
 
   // ── Audit tab ──────────────────────────────────────────────────
   const [auditLogs, setAuditLogs] = useState<AuditLogEntry[]>([]);
-  const [loadingAudit, setLoadingAudit] = useState(false);
+  const [loadingAudit, setLoadingAudit] = useState(true);
   const [auditError, setAuditError] = useState("");
   const [auditPage, setAuditPage] = useState(1);
   const [auditTotalPages, setAuditTotalPages] = useState(1);
   const [auditPreview, setAuditPreview] = useState<AuditLogEntry[]>([]);
-  const [loadingAuditPreview, setLoadingAuditPreview] = useState(false);
+  const [loadingAuditPreview, setLoadingAuditPreview] = useState(true);
   const [auditPreviewError, setAuditPreviewError] = useState("");
   const [comments, setComments] = useState<AdminComment[]>([]);
   const [commentsRequest, setCommentsRequest] = useState({ page: 1, silent: false });
   const [commentsTotalPages, setCommentsTotalPages] = useState(1);
-  const [commentsLoading, setCommentsLoading] = useState(false);
+  const [commentsLoading, setCommentsLoading] = useState(true);
   const [commentsError, setCommentsError] = useState("");
   const [commentToDelete, setCommentToDelete] = useState<AdminComment | null>(null);
   const [deletingComment, setDeletingComment] = useState(false);
@@ -389,7 +389,7 @@ export default function AdminUsersPage() {
   }
 
   // ── Auth guards ────────────────────────────────────────────────
-  if (!isLoggedIn) {
+  if (!authLoading && !isLoggedIn) {
     return (
       <main className={pageStyles.page}>
         <section className={pageStyles.card}>
@@ -402,7 +402,7 @@ export default function AdminUsersPage() {
     );
   }
 
-  if (!user?.isAdmin) {
+  if (!authLoading && !user?.isAdmin) {
     return (
       <main className={pageStyles.page}>
         <section className={pageStyles.card}>
@@ -464,7 +464,7 @@ export default function AdminUsersPage() {
       <section className={pageStyles.card}>
         {/* ── Tabs ──────────────────────────────────────────────── */}
         <div className={styles.tabs}>
-          {(["stats", "users", "types", "ingredientTypes", "audit", ...(user.isSuperAdmin ? ["comments" as const] : [])] as AdminTab[]).map((tab) => (
+          {(["stats", "users", "types", "ingredientTypes", "audit", ...(user?.isSuperAdmin ? ["comments" as const] : [])] as AdminTab[]).map((tab) => (
             <button
               key={tab}
               type="button"
@@ -575,7 +575,7 @@ export default function AdminUsersPage() {
               </div>
             </form>
 
-            <p className={pageStyles.muted}>{t("adminUsersFound", { count: userTotal })}</p>
+            {!loadingUsers ? <p className={pageStyles.muted}>{t("adminUsersFound", { count: userTotal })}</p> : null}
 
             {usersError ? <p className={pageStyles.error}>{usersError}</p> : null}
             {loadingUsers ? <PageSpinner label={t("loadingUsers")} /> : null}
@@ -584,7 +584,7 @@ export default function AdminUsersPage() {
             {!loadingUsers && users.length > 0 ? (
               <div className={styles.list}>
                 {users.map((entry) => {
-                  const isSelf = entry.id === user.id;
+                  const isSelf = entry.id === user?.id;
                   const isBusy = busyId === entry.id;
                   const isAdminBusy = busyAdminId === entry.id;
 
@@ -792,7 +792,7 @@ export default function AdminUsersPage() {
         {/* ── Ingredient types tab ──────────────────────────────── */}
         {activeTab === "ingredientTypes" ? <IngredientTypesTab /> : null}
 
-        {activeTab === "comments" && user.isSuperAdmin ? (
+        {activeTab === "comments" && user?.isSuperAdmin ? (
           <div className={styles.tabPanel}>
             <p className={pageStyles.muted}>{t("adminCommentsDescription")}</p>
             {commentsLoading ? <PageSpinner label={t("adminCommentsLoading")} /> : null}

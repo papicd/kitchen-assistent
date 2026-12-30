@@ -25,7 +25,7 @@ export default function FindPage() {
   const [suggestionState, setSuggestionState] = useState<"idle" | "loading" | "ready" | "error">("idle");
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
-  const [types, setTypes] = useState<RecipeType[]>([]);
+  const [types, setTypes] = useState<RecipeType[] | null>(null);
   const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
   const [recipes, setRecipes] = useState<RecipeListItem[]>([]);
   const [searchState, setSearchState] = useState<"idle" | "loading" | "ready" | "error">("idle");
@@ -39,7 +39,7 @@ export default function FindPage() {
   useEffect(() => {
     let active = true;
     getRecipeTypes().then((items) => { if (active) setTypes(items); })
-      .catch((error) => { if (active) showApiError(error, t("searchFailed")); });
+      .catch((error) => { if (active) { setTypes([]); showApiError(error, t("searchFailed")); } });
     return () => { active = false; };
   }, [showApiError, t]);
 
@@ -229,7 +229,7 @@ export default function FindPage() {
           <div className={styles.filters} aria-label={t("recipeTypesLabel")}>
             <button type="button" className={!selectedTypes.length ? styles.filterActive : ""} aria-pressed={!selectedTypes.length}
               onClick={() => { if (selectedTypes.length) { setSearchState("loading"); setSelectedTypes([]); } }}>{t("pantryAllTypes")}</button>
-            {types.map((type) => <button type="button" key={type.id} aria-pressed={selectedTypes.includes(type.id)}
+            {!types ? <PageSpinner label={t("loadingRecipeTypes")} size="sm" /> : types.map((type) => <button type="button" key={type.id} aria-pressed={selectedTypes.includes(type.id)}
               className={selectedTypes.includes(type.id) ? styles.filterActive : ""}
               onClick={() => { setSearchState("loading"); setSelectedTypes((current) => current.includes(type.id) ? current.filter((id) => id !== type.id) : [...current, type.id]); }}>
               {type.name}

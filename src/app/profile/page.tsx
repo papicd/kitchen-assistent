@@ -41,7 +41,7 @@ type PasswordForm = {
 };
 
 export default function ProfilePage() {
-  const { user, token, isLoggedIn, saveAuth, showApiError, showSuccess } = useAuth();
+  const { user, token, isLoggedIn, authLoading, saveAuth, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
   const [recipes, setRecipes] = useState<RecipeListItem[]>([]);
   const [profileSummary, setProfileSummary] = useState<AdminUser | null>(null);
@@ -83,6 +83,7 @@ export default function ProfilePage() {
   }, [user]);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!token || !user) {
       setLoading(false);
       return;
@@ -106,7 +107,7 @@ export default function ProfilePage() {
         showApiError(err, t("cannotLoadUserRecipes"));
       })
       .finally(() => setLoading(false));
-  }, [showApiError, token, t, user]);
+  }, [authLoading, showApiError, token, t, user]);
 
   async function handleProfileSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -236,6 +237,24 @@ export default function ProfilePage() {
     return t("notificationRecipeSavedTitle");
   }
 
+  const pageHeader = (
+    <header className={styles.pageHeader}>
+      <div>
+        <h1>{t("profileTitle")}</h1>
+        <p>{t("profileDescription")}</p>
+      </div>
+    </header>
+  );
+
+  if (loading) {
+    return (
+      <main className={styles.page}>
+        {pageHeader}
+        <PageSpinner label={t("loadingProfile")} size="lg" />
+      </main>
+    );
+  }
+
   if (!isLoggedIn || !user) {
     return (
       <main className={styles.page}>
@@ -251,24 +270,8 @@ export default function ProfilePage() {
 
   return (
     <>
-      {deleteId ? (
-        <ConfirmDialog
-          title={t("deleteRecipeTitle")}
-          description={t("deleteConfirmMessage")}
-          confirmLabel={t("deleteRecipeButton")}
-          loading={deleting}
-          onConfirm={handleDelete}
-          onCancel={() => setDeleteId(null)}
-        />
-      ) : null}
-
       <main className={styles.page}>
-        <header className={styles.pageHeader}>
-          <div>
-            <h1>{t("profileTitle")}</h1>
-            <p>{t("profileDescription")}</p>
-          </div>
-        </header>
+        {pageHeader}
 
         <section className={styles.profileOverview}>
           <article className={styles.profileHeroCard}>
@@ -428,11 +431,10 @@ export default function ProfilePage() {
               <p className={styles.hint}>{t("followingDescription")}</p>
             </div>
           </div>
-          {loading ? <PageSpinner label={t("loadingProfile")} /> : null}
-          {!loading && followingUsers.length === 0 ? (
+          {followingUsers.length === 0 ? (
             <p className={styles.muted}>{t("noFollowingUsers")}</p>
           ) : null}
-          {!loading && followingUsers.length > 0 ? (
+          {followingUsers.length > 0 ? (
             <div className={styles.profileFollowList}>
               {followingUsers.map((followedUser) => (
                 <div key={followedUser.id} className={styles.profileFollowItem}>
@@ -473,10 +475,10 @@ export default function ProfilePage() {
               {markingAllRead ? t("saving") : t("markAllAsRead")}
             </button>
           </div>
-          {!loading && notifications.length === 0 ? (
+          {notifications.length === 0 ? (
             <p className={styles.muted}>{t("noNotifications")}</p>
           ) : null}
-          {!loading && notifications.length > 0 ? (
+          {notifications.length > 0 ? (
             <div className={styles.notificationList}>
               {notifications.map((notification) => (
                 <div key={notification.id} className={styles.notificationItem}>
@@ -525,47 +527,55 @@ export default function ProfilePage() {
         <section className={styles.card}>
           <h2>{t("myRecipesSection")}</h2>
           {recipeError ? <p className={styles.error}>{recipeError}</p> : null}
-          {loading && !recipeError ? <PageSpinner label={t("loadingMyRecipes")} /> : null}
-          {!loading ? (
-            recipes.length === 0 ? (
-              <p className={styles.muted}>{t("noRecipesAdded")}</p>
-            ) : (
-              <div className={styles.grid}>
-                {recipes.map((recipe) => (
-                  <div key={recipe.id} className={styles.cardWrapper}>
-                    <Link
-                      className={`${styles.card} ${styles.recipeCard}`}
-                      href={`/recipes/${recipe.id}`}
-                    >
-                      <h3>{recipe.title}</h3>
-                      <p>{recipe.shortDescription}</p>
-                      <RecipeTypeBadges types={recipe.types} maxVisible={3} />
-                      <div className={styles.cardFooter}>
-                        <span className={styles.authorLink}>
-                          <Avatar
-                            name={recipe.author.username}
-                            avatarUrl={recipe.author.avatarUrl}
-                            className={styles.avatar}
-                          />
-                          <span>@{recipe.author.username}</span>
-                        </span>
-                      </div>
-                    </Link>
-                    <button
-                      className={styles.deleteBtn}
-                      type="button"
-                      title={t("deleteRecipeButton")}
-                      onClick={() => setDeleteId(recipe.id)}
-                    >
-                      <Icon name="trash" size={17} />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            )
-          ) : null}
+          {recipes.length === 0 ? (
+            <p className={styles.muted}>{t("noRecipesAdded")}</p>
+          ) : (
+            <div className={styles.grid}>
+              {recipes.map((recipe) => (
+                <div key={recipe.id} className={styles.cardWrapper}>
+                  <Link
+                    className={`${styles.card} ${styles.recipeCard}`}
+                    href={`/recipes/${recipe.id}`}
+                  >
+                    <h3>{recipe.title}</h3>
+                    <p>{recipe.shortDescription}</p>
+                    <RecipeTypeBadges types={recipe.types} maxVisible={3} />
+                    <div className={styles.cardFooter}>
+                      <span className={styles.authorLink}>
+                        <Avatar
+                          name={recipe.author.username}
+                          avatarUrl={recipe.author.avatarUrl}
+                          className={styles.avatar}
+                        />
+                        <span>@{recipe.author.username}</span>
+                      </span>
+                    </div>
+                  </Link>
+                  <button
+                    className={styles.deleteBtn}
+                    type="button"
+                    title={t("deleteRecipeButton")}
+                    onClick={() => setDeleteId(recipe.id)}
+                  >
+                    <Icon name="trash" size={17} />
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
         </section>
       </main>
+
+      {deleteId ? (
+        <ConfirmDialog
+          title={t("deleteRecipeTitle")}
+          description={t("deleteConfirmMessage")}
+          confirmLabel={t("deleteRecipeButton")}
+          loading={deleting}
+          onConfirm={handleDelete}
+          onCancel={() => setDeleteId(null)}
+        />
+      ) : null}
     </>
   );
 }

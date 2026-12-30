@@ -59,6 +59,10 @@
     content: "";
     background: linear-gradient(90deg, rgba(42, 21, 15, 0.96) 0%, rgba(52, 25, 16, 0.83) 35%, rgba(46, 22, 14, 0.12) 100%);
   }
+
+  [role="status"] {
+    color: rgba(255, 255, 255, 0.85);
+  }
 }
 
 .featuredImage {

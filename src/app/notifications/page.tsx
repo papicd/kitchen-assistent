@@ -15,7 +15,7 @@ function dispatchNotificationsChanged() {
 }
 
 export default function NotificationsPage() {
-  const { token, isLoggedIn, showApiError, showSuccess } = useAuth();
+  const { token, isLoggedIn, authLoading, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
   const [notifications, setNotifications] = useState<UserNotification[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -24,6 +24,7 @@ export default function NotificationsPage() {
   const [busyNotificationId, setBusyNotificationId] = useState<string | null>(null);
 
   useEffect(() => {
+    if (authLoading) return;
     if (!token || !isLoggedIn) {
       setLoading(false);
       return;
@@ -36,7 +37,7 @@ export default function NotificationsPage() {
       })
       .catch((err) => showApiError(err, t("cannotLoadUserRecipes")))
       .finally(() => setLoading(false));
-  }, [isLoggedIn, showApiError, t, token]);
+  }, [authLoading, isLoggedIn, showApiError, t, token]);
 
   async function handleMarkNotificationRead(notificationId: string) {
     if (!token) return;
@@ -81,7 +82,7 @@ export default function NotificationsPage() {
     return t("notificationRecipeSavedTitle");
   }
 
-  if (!isLoggedIn) {
+  if (!authLoading && !isLoggedIn) {
     return (
       <main className={styles.page}>
         <section className={styles.card}>
@@ -119,7 +120,7 @@ export default function NotificationsPage() {
           </button>
         </div>
 
-        {loading ? <PageSpinner label={t("loadingProfile")} /> : null}
+        {loading ? <PageSpinner label={t("loadingNotifications")} /> : null}
         {!loading && notifications.length === 0 ? <p className={styles.muted}>{t("noNotifications")}</p> : null}
 
         {!loading && notifications.length > 0 ? (

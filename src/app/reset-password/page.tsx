@@ -4,6 +4,7 @@ import { FormEvent, useMemo, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { Icon } from "../../components/Icon";
+import { PageSpinner } from "../../components/PageSpinner";
 import { resetPassword } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useTranslation } from "../../lib/useTranslation";
@@ -94,6 +95,7 @@ export default function ResetPasswordPage() {
             <Link href="/login">{t("backToLogin")}</Link>
           </p>
         </section>
+        {isSubmitting ? <PageSpinner overlay label={t("saving")} /> : null}
       </div>
     </main>
   );

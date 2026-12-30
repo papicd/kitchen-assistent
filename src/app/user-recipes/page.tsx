@@ -28,6 +28,7 @@ export default function UserRecipesPage() {
   const [recipes, setRecipes] = useState<RecipeListItem[]>([]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
+  const [ready, setReady] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [savedIds, setSavedIds] = useState<string[]>([]);
   const [savedLoading, setSavedLoading] = useState(true);
@@ -128,6 +129,7 @@ export default function UserRecipesPage() {
       }
     } finally {
       if (requestId === requestIdRef.current) {
+        setReady(true);
         setLoading(false);
         setLoadingMore(false);
       }
@@ -248,6 +250,8 @@ export default function UserRecipesPage() {
     setSort("newest");
   }
 
+  const firstLoad = loading && recipes.length === 0;
+
   return (
     <main className={`${styles.page} ${warm.page}`}>
       <header className={styles.pageHeader}>
@@ -257,7 +261,7 @@ export default function UserRecipesPage() {
         </div>
       </header>
 
-      <section className={`${styles.recipesFilters} ${warm.filters}`}>
+      <section className={`${styles.recipesFilters} ${warm.filters} ${ready ? "" : warm.waiting}`}>
         <div className={styles.recipesFiltersGrid}>
           <label className={styles.filterField}>
             <span>{t("recipeNameSearchLabel")}</span>
@@ -341,7 +345,7 @@ export default function UserRecipesPage() {
 
         <div className={styles.recipesFiltersFooter}>
           <p className={styles.filterResultsText}>
-            {t("recipesFound", { count: total })}
+            {firstLoad ? null : t("recipesFound", { count: total })}
           </p>
           <button type="button" className={styles.secondaryBtn} onClick={resetFilters}>
             {t("clearFilters")}
@@ -350,9 +354,10 @@ export default function UserRecipesPage() {
       </section>
 
       {error ? <p className={styles.error}>{t(error)}</p> : null}
-      {loading && !error ? <PageSpinner label={t("loadingRecipes")} size="lg" /> : null}
+      {firstLoad ? <PageSpinner label={t("loadingRecipes")} size="lg" /> : null}
 
       <section className={`${styles.grid} ${warm.grid}`}>
+        {loading && recipes.length > 0 ? <PageSpinner overlay label={t("loadingRecipes")} /> : null}
         {recipes.map((recipe) => {
           const imageUrl = recipe.media?.find((item) => item.type === "image" && item.url)?.url;
           return (

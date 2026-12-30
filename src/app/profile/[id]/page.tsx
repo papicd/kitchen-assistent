@@ -22,7 +22,7 @@ import styles from "../../page.module.scss";
 
 export default function UserProfilePage() {
   const params = useParams<{ id: string }>();
-  const { user, token, isLoggedIn, showApiError, showSuccess } = useAuth();
+  const { user, token, isLoggedIn, authLoading, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
   const [profile, setProfile] = useState<AdminUser | null>(null);
   const [recipes, setRecipes] = useState<RecipeListItem[]>([]);
@@ -33,6 +33,7 @@ export default function UserProfilePage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    if (authLoading) return;
     Promise.all([getUserProfile(params.id, token), getUserRecipes(params.id)])
       .then(([userData, recipeData]) => {
         setProfile(userData);
@@ -43,7 +44,7 @@ export default function UserProfilePage() {
         showApiError(err, t("cannotLoadProfile"));
       })
       .finally(() => setLoading(false));
-  }, [params.id, showApiError, t, token]);
+  }, [authLoading, params.id, showApiError, t, token]);
 
   useEffect(() => {
     if (!token || !isLoggedIn) {
@@ -97,7 +98,7 @@ export default function UserProfilePage() {
   if (loading) {
     return (
       <main className={styles.page}>
-        <PageSpinner label={t("loadingProfile")} />
+        <PageSpinner fullPage label={t("loadingProfile")} />
       </main>
     );
   }

@@ -1,9 +1,10 @@
 "use client";
 
-import { FormEvent } from "react";
+import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Icon } from "../../components/Icon";
+import { PageSpinner } from "../../components/PageSpinner";
 import { signup } from "../../lib/api";
 import { useAuth } from "../../lib/auth";
 import { useTranslation } from "../../lib/useTranslation";
@@ -13,9 +14,11 @@ export default function SignupPage() {
   const router = useRouter();
   const { saveAuth, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
+  const [isSubmitting, setIsSubmitting] = useState(false);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    setIsSubmitting(true);
 
     const formData = new FormData(event.currentTarget);
 
@@ -29,8 +32,10 @@ export default function SignupPage() {
       });
       saveAuth(auth);
       showSuccess(t("accountCreated"));
+      // Keep the spinner until the home page replaces this one.
       router.push("/");
     } catch (signupError) {
+      setIsSubmitting(false);
       showApiError(signupError, t("registrationFailed"));
     }
   }
@@ -74,13 +79,14 @@ export default function SignupPage() {
                 autoComplete="new-password"
               />
             </div>
-            <button className={styles.button}>{t("registerButton")}</button>
+            <button className={styles.button} disabled={isSubmitting}>{t("registerButton")}</button>
           </form>
 
           <p className={styles.authFooter}>
             {t("alreadyHaveAccount")} <Link href="/login">{t("login")}</Link>
           </p>
         </section>
+        {isSubmitting ? <PageSpinner overlay label={t("pleaseWait")} /> : null}
       </div>
     </main>
   );

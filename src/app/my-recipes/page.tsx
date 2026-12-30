@@ -21,7 +21,7 @@ import styles from "../page.module.scss";
 type Tab = "saved" | "rated";
 
 export default function MyRecipesPage() {
-  const { token, isLoggedIn, showApiError, showSuccess } = useAuth();
+  const { token, isLoggedIn, authLoading, showApiError, showSuccess } = useAuth();
   const { t } = useTranslation();
   const [tab, setTab] = useState<Tab>("saved");
   const [savedRecipes, setSavedRecipes] = useState<RecipeListItem[]>([]);
@@ -39,6 +39,7 @@ export default function MyRecipesPage() {
   }, [token, isLoggedIn]);
 
   useEffect(() => {
+    if (authLoading) return;
     let active = true;
     if (!token || !isLoggedIn) {
       setLoading(false);
@@ -64,7 +65,7 @@ export default function MyRecipesPage() {
       })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [isLoggedIn, showApiError, token, t]);
+  }, [authLoading, isLoggedIn, showApiError, token, t]);
 
   const savedIds = useMemo(() => savedRecipes.map((recipe) => recipe.id), [savedRecipes]);
   async function handleToggleSave(recipeId: string) {
@@ -121,7 +122,7 @@ export default function MyRecipesPage() {
     }
   }
 
-  if (!isLoggedIn) {
+  if (!authLoading && !isLoggedIn) {
     return (
       <main className={styles.page}>
         <section className={styles.card}>
@@ -152,14 +153,14 @@ export default function MyRecipesPage() {
             className={`${styles.tabBtn} ${tab === "saved" ? styles.tabBtnActive : ""}`}
             onClick={() => setTab("saved")}
           >
-            {t("savedRecipes", { count: savedRecipes.length })}
+            {t("savedRecipes", { count: loading ? "…" : savedRecipes.length })}
           </button>
           <button
             type="button"
             className={`${styles.tabBtn} ${tab === "rated" ? styles.tabBtnActive : ""}`}
             onClick={() => setTab("rated")}
           >
-            {t("ratedRecipes", { count: ratedRecipes.length })}
+            {t("ratedRecipes", { count: loading ? "…" : ratedRecipes.length })}
           </button>
           </div>
 

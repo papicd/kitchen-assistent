@@ -131,6 +131,8 @@
   button { flex-shrink: 0; padding: 9px 14px; border: 1px solid #e9ddd5; border-radius: 999px; background: #fffdfb; color: #74635a; font-size: 12px; font-weight: 700; cursor: pointer; }
   button:hover { border-color: #c97b5d; }
   .filterActive { color: #fff; background: #a93617; border-color: #a93617; }
+  /* Stays within the height of the buttons, so nothing moves when the types arrive. */
+  [role="status"] { --pot-size: 36px; margin: 0; }
 }
 .emptyState {
   display: flex; flex-direction: column; align-items: center; justify-content: center;

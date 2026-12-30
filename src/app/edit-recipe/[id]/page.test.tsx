@@ -31,6 +31,15 @@ beforeEach(() => {
   jest.mocked(getRecipe).mockResolvedValue(recipe as unknown as Awaited<ReturnType<typeof getRecipe>>);
 });
 
+it("asks guests to log in instead of loading forever", () => {
+  jest.mocked(useAuth).mockReturnValue({
+    user: null, token: null, isLoggedIn: false, authLoading: false, showApiError, showSuccess: jest.fn(),
+  } as unknown as ReturnType<typeof useAuth>);
+  render(<EditRecipePage />);
+  expect(screen.getByRole("link", { name: "login" })).toHaveAttribute("href", "/login");
+  expect(screen.queryByRole("status")).not.toBeInTheDocument();
+});
+
 it("shows and submits existing selected types without fetching the options", async () => {
   jest.mocked(updateRecipe).mockResolvedValue(recipe as unknown as Awaited<ReturnType<typeof updateRecipe>>);
   render(<EditRecipePage />);

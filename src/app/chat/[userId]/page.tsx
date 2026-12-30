@@ -22,7 +22,7 @@ function formatMessageTime(dateStr: string) {
 
 export default function ConversationPage() {
   const params = useParams<{ userId: string | string[] }>();
-  const { token, isLoggedIn, user, showApiError } = useAuth();
+  const { token, isLoggedIn, authLoading, user, showApiError } = useAuth();
   const { t } = useTranslation();
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [otherUser, setOtherUser] = useState<ChatUser | null>(null);
@@ -42,6 +42,7 @@ export default function ConversationPage() {
   }
 
   useEffect(() => {
+    if (authLoading) return;
     if (!token || !isLoggedIn || !otherUserId) {
       setLoading(false);
       return;
@@ -61,7 +62,7 @@ export default function ConversationPage() {
         setLoading(false);
         setTimeout(() => scrollToBottom("auto"), 50);
       });
-  }, [isLoggedIn, otherUserId, showApiError, t, token]);
+  }, [authLoading, isLoggedIn, otherUserId, showApiError, t, token]);
 
   // Poll for new messages every 4 seconds
   useEffect(() => {
@@ -132,7 +133,7 @@ export default function ConversationPage() {
     }
   }
 
-  if (!isLoggedIn) {
+  if (!authLoading && !isLoggedIn) {
     return (
       <main className={pageStyles.page}>
         <section className={pageStyles.card}>

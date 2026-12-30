@@ -141,6 +141,7 @@
  * ------------------------------------------------------------------------- */
 
 .layout {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
   align-items: start;
@@ -1308,15 +1309,6 @@
   font-size: 15px;
 }
 
-.spinner {
-  width: 16px;
-  height: 16px;
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  border-top-color: var(--white);
-  border-radius: 50%;
-  animation: spin 0.7s linear infinite;
-}
-
 .publishHint {
   margin: 0;
   color: var(--muted);
@@ -1336,12 +1328,6 @@
 
   to {
     background-position: -200% 0;
-  }
-}
-
-@keyframes spin {
-  to {
-    transform: rotate(360deg);
   }
 }
 

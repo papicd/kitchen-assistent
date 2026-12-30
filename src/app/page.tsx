@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { Avatar } from "../components/Avatar";
 import { Icon, type IconName } from "../components/Icon";
+import { PageSpinner } from "../components/PageSpinner";
 import { getActivityFeed, getRecipesPage } from "../lib/api";
 import { ActivityFeedItem, RecipeListItem } from "../lib/types";
 import { useTranslation } from "../lib/useTranslation";
@@ -20,9 +21,9 @@ type HomeFeature = {
 
 export default function Home() {
   const { t } = useTranslation();
-  const { isLoggedIn, token, user } = useAuth();
+  const { isLoggedIn, authLoading, token, user } = useAuth();
   const [feedData, setFeedData] = useState<{ token: string; items: ActivityFeedItem[] } | null>(null);
-  const [featured, setFeatured] = useState<RecipeListItem | null>(null);
+  const [featured, setFeatured] = useState<RecipeListItem | null>();
   const [featuredError, setFeaturedError] = useState(false);
 
   useEffect(() => {
@@ -89,6 +90,7 @@ export default function Home() {
     },
   ];
 
+  const featuredLoading = featured === undefined && !featuredError;
   const photo = featured?.media?.find((item) => item.type === "image" && item.url)?.url;
 
   return (
@@ -104,7 +106,7 @@ export default function Home() {
         </Link>
       </header>
 
-      <section className={dashboard.featured} aria-labelledby="featured-title">
+      <section className={dashboard.featured} aria-label={t("dashboardFeatured")}>
         {photo ? (
           /* Recipe images can come from different user-provided hosts. */
           // eslint-disable-next-line @next/next/no-img-element
@@ -115,20 +117,24 @@ export default function Home() {
             onError={(event) => { event.currentTarget.hidden = true; }}
           />
         ) : null}
-        <div className={dashboard.featuredContent}>
-          <span className={dashboard.featuredLabel}>{t("dashboardFeatured")}</span>
-          <h2 id="featured-title">{featured?.title ?? t("homeSubtitle")}</h2>
-          {featured ? (
-            <div className={dashboard.recipeMeta}>
-              {featured.ratingsCount > 0 ? <span>★ {featured.averageRating.toFixed(1)} ({featured.ratingsCount})</span> : null}
-              {featured.preparationTime ? <span><Icon name="clock" size={15} /> {featured.preparationTime}</span> : null}
-            </div>
-          ) : <p>{featuredError ? t("recipesUnavailable") : t("homeHeroDescription")}</p>}
-          <Link href={featured ? `/recipes/${featured.id}` : "/recipes"} className={dashboard.featuredLink}>
-            {featured ? t("dashboardViewRecipe") : t("homeFeature1")}
-            <Icon name="arrowRight" size={16} />
-          </Link>
-        </div>
+        {featuredLoading ? (
+          <PageSpinner label={t("loadingRecipes")} size="lg" />
+        ) : (
+          <div className={dashboard.featuredContent}>
+            <span className={dashboard.featuredLabel}>{t("dashboardFeatured")}</span>
+            <h2>{featured?.title ?? t("homeSubtitle")}</h2>
+            {featured ? (
+              <div className={dashboard.recipeMeta}>
+                {featured.ratingsCount > 0 ? <span>★ {featured.averageRating.toFixed(1)} ({featured.ratingsCount})</span> : null}
+                {featured.preparationTime ? <span><Icon name="clock" size={15} /> {featured.preparationTime}</span> : null}
+              </div>
+            ) : <p>{featuredError ? t("recipesUnavailable") : t("homeHeroDescription")}</p>}
+            <Link href={featured ? `/recipes/${featured.id}` : "/recipes"} className={dashboard.featuredLink}>
+              {featured ? t("dashboardViewRecipe") : t("homeFeature1")}
+              <Icon name="arrowRight" size={16} />
+            </Link>
+          </div>
+        )}
       </section>
 
       <section className={dashboard.shortcuts} aria-label={t("homeExploreTitle")}>
@@ -151,16 +157,16 @@ export default function Home() {
           </div>
         </header>
 
-        {!isLoggedIn ? (
+        {!authLoading && !isLoggedIn ? (
           <article className={styles.homeFeedEmpty}>
             <p>{t("homeFollowPrompt")}</p>
             <Link href="/login">{t("login")}</Link>
           </article>
         ) : null}
 
-        {isLoggedIn && feedItems === null ? (
+        {authLoading || (isLoggedIn && feedItems === null) ? (
           <article className={styles.homeFeedEmpty}>
-            <p>{t("loading")}</p>
+            <PageSpinner />
           </article>
         ) : null}
 

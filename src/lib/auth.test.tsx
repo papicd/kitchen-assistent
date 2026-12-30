@@ -128,6 +128,21 @@ describe('AuthProvider + useAuth', () => {
     expect(screen.getByTestId('isLoggedIn').textContent).toContain('false');
   });
 
+  it('never reports a guest while a saved session is being restored', () => {
+    localStorage.setItem('authToken', createJwt(Math.floor(Date.now() / 1000) + 3600));
+    localStorage.setItem('authUser', JSON.stringify({ id: '1', username: 'ana' }));
+    const seen = jest.fn();
+    function Recorder() {
+      const { authLoading, isLoggedIn } = useAuth();
+      seen(authLoading ? 'loading' : isLoggedIn ? 'signed in' : 'guest');
+      return null;
+    }
+    renderWithProvider(<Recorder />);
+    expect(seen).toHaveBeenNthCalledWith(1, 'loading');
+    expect(seen).toHaveBeenLastCalledWith('signed in');
+    expect(seen).not.toHaveBeenCalledWith('guest');
+  });
+
   it('refreshes current permissions for an existing session', async () => {
     const updatedUser = {
       id: '1', firstName: 'Ana', lastName: 'Admin', username: 'ana',
