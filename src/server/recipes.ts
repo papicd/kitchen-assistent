@@ -17,6 +17,7 @@ type RecipeItem = {
 };
 
 const missingRecipe = () => new HttpError(404, 'Recept nije pronadjen');
+const missingComment = () => new HttpError(404, 'Komentar nije pronadjen');
 const idOf = (id: string) => {
   if (!/^[a-f\d]{24}$/i.test(id)) throw new HttpError(400, 'Neispravan ID');
   return new Types.ObjectId(id);
@@ -25,6 +26,11 @@ const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const required = (value: unknown, message: string) => {
   const result = text(value);
   if (!result) throw new HttpError(400, message);
+  return result;
+};
+const commentInput = (value: unknown) => {
+  const result = required(value, 'Komentar ne moze biti prazan');
+  if (result.length > 1000) throw new HttpError(400, 'Komentar moze imati najvise 1000 karaktera');
   return result;
 };
 const optional = (value: unknown) => {
@@ -310,8 +316,48 @@ async function changeType(method: string, id: string | undefined, body: Body, au
   return result;
 }
 
+async function auditCommentDeletion(adminId: string, authorId: string, commentId: string, recipeTitle: string) {
+  try {
+    const users = await authors([adminId, authorId]);
+    const { username } = users.get(authorId) ?? unknownAuthor(authorId);
+    await AuditLog.create({ adminId, adminUsername: users.get(adminId)?.username ?? '', action: 'delete_comment', targetId: commentId, targetName: `@${username} · ${recipeTitle}` });
+  } catch (error) {
+    console.error('Failed to write comment audit entry:', error);
+  }
+}
+
+async function changeComment(method: 'PATCH' | 'DELETE', recipeId: Types.ObjectId, id: string, body: Body, auth: Auth) {
+  const commentId = idOf(id);
+  const isEdit = method === 'PATCH';
+  const newText = isEdit ? commentInput(body.text) : '';
+  const recipe = await Recipe.findById(recipeId).select('title createdBy comments').lean();
+  if (!recipe) throw missingRecipe();
+  const comment = (recipe.comments ?? []).find((item) => String(item._id) === String(commentId));
+  if (!comment) throw missingComment();
+  const isAuthor = String(comment.userId) === auth.id;
+  if (isEdit && !isAuthor) throw new HttpError(403, 'Nemate dozvolu za izmenu ovog komentara');
+  if (!isAuthor && !auth.isAdmin) throw new HttpError(403, 'Nemate dozvolu za brisanje ovog komentara');
+
+  const { matchedCount } = await Recipe.updateOne(
+    { _id: recipeId, 'comments._id': commentId },
+    isEdit ? { $set: { 'comments.$.text': newText } } : { $pull: { comments: { _id: commentId } } },
+  );
+  if (!matchedCount) throw missingComment();
+
+  // The recipe author's notification holds its own copy of the comment text.
+  const notification = { userId: recipe.createdBy, type: 'comment' as const, recipeId, actorUserId: comment.userId, commentText: comment.text };
+  try {
+    if (isEdit) await Notification.updateOne(notification, { $set: { commentText: newText } });
+    else await Notification.deleteOne(notification);
+  } catch (error) {
+    console.error('Failed to sync comment notification:', error);
+  }
+  if (!isAuthor) await auditCommentDeletion(auth.id, String(comment.userId), String(commentId), recipe.title);
+  return details(String(recipeId), auth.id);
+}
+
 export async function executeRecipes(method: string, path: string[], params: URLSearchParams, body: Body, auth: Auth | null) {
-  const [first, second] = path;
+  const [first, second, third] = path;
   if (method === 'GET' && !first) return attachAuthors((await queryRecipes({})).map((r) => listItem(r)));
   if (method === 'GET' && first === 'browse' && path.length === 1) return browse(params);
   if (method === 'GET' && first === 'user-recipes' && path.length === 1) return browse(params, true);
@@ -343,6 +389,7 @@ export async function executeRecipes(method: string, path: string[], params: URL
     const result = await details(String(recipe._id), auth!.id);
     return ingredientProcessingFailed ? { ...result, ingredientProcessingFailed: true } : result;
   }
+  if ((method === 'PATCH' || method === 'DELETE') && second === 'comments' && path.length === 3) return changeComment(method, idOf(first), third, body, auth);
   if (!first || path.length > 2) throw new HttpError(404, 'Not Found');
   const recipeId = idOf(first);
   const canonicalRecipeId = String(recipeId);
@@ -370,9 +417,7 @@ export async function executeRecipes(method: string, path: string[], params: URL
   if (method === 'POST' && path.length === 2 && ['rating', 'comments', 'save'].includes(second)) {
     const value = Number(body.value);
     if (second === 'rating' && (!Number.isInteger(value) || value < 1 || value > 5)) throw new HttpError(400, 'Ocena mora biti broj od 1 do 5');
-    const comment = text(body.text);
-    if (second === 'comments' && !comment) throw new HttpError(400, 'Komentar ne moze biti prazan');
-    if (second === 'comments' && comment.length > 1000) throw new HttpError(400, 'Komentar moze imati najvise 1000 karaktera');
+    const comment = second === 'comments' ? commentInput(body.text) : '';
     const recipe = await Recipe.findById(recipeId);
     if (!recipe) throw missingRecipe();
     const recipient = String(recipe.createdBy);

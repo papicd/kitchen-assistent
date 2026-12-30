@@ -682,6 +682,38 @@
   white-space: pre-wrap;
 }
 
+.commentActions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+
+  .editBtn,
+  .deleteBtn {
+    flex: none;
+    min-height: 34px;
+    padding: 0 12px;
+    font-size: 13px;
+  }
+}
+
+.commentEditForm {
+  display: grid;
+  gap: 10px;
+  margin-top: 12px;
+}
+
+.commentFormActions {
+  display: flex;
+  gap: 8px;
+}
+
+.commentCancel {
+  @include button-secondary;
+  min-height: 40px;
+  padding: 0 16px;
+  font-size: 14px;
+}
+
 /* ---------------------------------------------------------------------------
  * Responsive
  * ------------------------------------------------------------------------- */
@@ -739,6 +771,7 @@
   .editBtn,
   .deleteBtn,
   .collectionAddButton,
+  .commentCancel,
   .commentSubmit {
     flex: 1;
   }

@@ -371,6 +371,21 @@ export function addRecipeComment(id: string, text: string, token: string) {
   });
 }
 
+export function updateRecipeComment(recipeId: string, commentId: string, text: string, token: string) {
+  return request<RecipeDetails>(`/recipes/${recipeId}/comments/${commentId}`, {
+    token,
+    body: { text },
+    method: "PATCH",
+  });
+}
+
+export function deleteRecipeComment(recipeId: string, commentId: string, token: string) {
+  return request<RecipeDetails>(`/recipes/${recipeId}/comments/${commentId}`, {
+    token,
+    method: "DELETE",
+  });
+}
+
 export function getUsers(
   token: string,
   filters: { query?: string; page?: number; limit?: number } = {},

@@ -11,15 +11,18 @@ import { StarRating } from "@/components/StarRating";
 import {
   addRecipeComment,
   deleteRecipe,
+  deleteRecipeComment,
   getRecipe,
   getSavedRecipes,
   rateRecipe,
   toggleSaveRecipe,
+  updateRecipeComment,
 } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useTranslation } from "@/lib/useTranslation";
 import { RecipeDetails } from "@/lib/types";
 import pageStyles from "../../page.module.scss";
+import { CommentItem } from "./CommentItem";
 import styles from "./page.module.scss";
 
 function toEmbedUrl(url: string) {
@@ -40,19 +43,6 @@ function isYoutubeUrl(url: string) {
 
 function isPdfUrl(url: string) {
   return url.startsWith("data:application/pdf") || url.toLowerCase().includes(".pdf");
-}
-
-function formatCommentDate(value: string, locale: "en" | "sr") {
-  const date = new Date(value);
-
-  if (Number.isNaN(date.getTime())) {
-    return "";
-  }
-
-  return new Intl.DateTimeFormat(locale === "sr" ? "sr-RS" : "en-US", {
-    dateStyle: "medium",
-    timeStyle: "short",
-  }).format(date);
 }
 
 function renderStepTextWithFormatting(text: string) {
@@ -91,7 +81,7 @@ export default function RecipeDetailsPage() {
   const params = useParams<{ id: string }>();
   const router = useRouter();
   const { user, token, isLoggedIn, showApiError, showSuccess } = useAuth();
-  const { t, language } = useTranslation();
+  const { t } = useTranslation();
   const [recipe, setRecipe] = useState<RecipeDetails | null>(null);
   const [error, setError] = useState("");
   const [showConfirm, setShowConfirm] = useState(false);
@@ -104,6 +94,8 @@ export default function RecipeDetailsPage() {
   const [addingToCollection, setAddingToCollection] = useState(false);
   const [commentText, setCommentText] = useState("");
   const [commentLoading, setCommentLoading] = useState(false);
+  const [commentToDelete, setCommentToDelete] = useState<string | null>(null);
+  const [deletingComment, setDeletingComment] = useState(false);
 
   useEffect(() => {
     setSaving(false);
@@ -230,6 +222,34 @@ export default function RecipeDetailsPage() {
     }
   }
 
+  async function handleCommentUpdate(commentId: string, text: string) {
+    if (!token) return false;
+    try {
+      const updatedRecipe = await updateRecipeComment(params.id, commentId, text, token);
+      setRecipe(updatedRecipe);
+      showSuccess(t("commentUpdatedSuccess"));
+      return true;
+    } catch (err) {
+      showApiError(err, t("commentError"));
+      return false;
+    }
+  }
+
+  async function handleCommentDelete() {
+    if (!token || !commentToDelete) return;
+    setDeletingComment(true);
+    try {
+      const updatedRecipe = await deleteRecipeComment(params.id, commentToDelete, token);
+      setRecipe(updatedRecipe);
+      showSuccess(t("commentDeletedSuccess"));
+    } catch (err) {
+      showApiError(err, t("deleteError"));
+    } finally {
+      setCommentToDelete(null);
+      setDeletingComment(false);
+    }
+  }
+
   const canDelete =
     recipe && user && (user.isAdmin || recipe.createdBy === user.id);
   const canRate = recipe && user && recipe.createdBy !== user.id;
@@ -245,6 +265,15 @@ export default function RecipeDetailsPage() {
           loading={deleting}
           onConfirm={handleDelete}
           onCancel={() => setShowConfirm(false)}
+        />
+      ) : null}
+      {commentToDelete ? (
+        <ConfirmDialog
+          title={t("deleteComment")}
+          description={t("deleteCommentConfirm")}
+          loading={deletingComment}
+          onConfirm={handleCommentDelete}
+          onCancel={() => setCommentToDelete(null)}
         />
       ) : null}
 
@@ -513,28 +542,17 @@ export default function RecipeDetailsPage() {
                     <p className={styles.noComments}>{t("noComments")}</p>
                   ) : (
                     recipe.comments.map((comment) => {
-                      const authorName = `@${comment.author.username}`;
+                      const isOwn = comment.author.id === user?.id;
 
                       return (
-                        <article
+                        <CommentItem
                           key={comment.id}
-                          className={`${styles.commentCard} ${comment.isRecipeOwner ? styles.ownerComment : ""}`}
-                        >
-                          <div className={styles.commentMeta}>
-                            <div>
-                              <Link href={`/profile/${comment.author.id}`} className={styles.commentAuthor}>
-                                {authorName}
-                              </Link>
-                              <p className={styles.commentDate}>
-                                {formatCommentDate(comment.createdAt, language)}
-                              </p>
-                            </div>
-                            {comment.isRecipeOwner ? (
-                              <span className={styles.ownerBadge}>{t("recipeOwner")}</span>
-                            ) : null}
-                          </div>
-                          <p className={styles.commentText}>{comment.text}</p>
-                        </article>
+                          comment={comment}
+                          canEdit={isOwn}
+                          canDelete={isOwn || Boolean(user?.isAdmin)}
+                          onSave={(text) => handleCommentUpdate(comment.id, text)}
+                          onDelete={() => setCommentToDelete(comment.id)}
+                        />
                       );
                     })
                   )}

@@ -67,6 +67,7 @@ describe('recipe route authentication', () => {
     ['GET', ['mine']], ['GET', ['saved']], ['GET', ['rated']], ['GET', ['not-an-id']],
     ['GET', [recipeId, 'comments']], ['POST', []], ['PUT', [recipeId]], ['DELETE', [recipeId]],
     ['POST', [recipeId, 'comments']], ['POST', [recipeId, 'rating']], ['POST', [recipeId, 'save']],
+    ['PATCH', [recipeId, 'comments', recipeId]], ['DELETE', [recipeId, 'comments', recipeId]],
     ['POST', ['types']], ['PATCH', ['types', recipeId]], ['DELETE', ['types', recipeId]],
   ])('denies guest %s %j', async (method, path) => {
     const handlers = { GET, POST, PUT, PATCH, DELETE };

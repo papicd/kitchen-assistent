@@ -1,17 +1,17 @@
 /** @jest-environment node */
 
 import { executeRecipes } from './recipes';
-import { Ingredient, Recipe, RecipeType, User } from './models';
+import { AuditLog, Ingredient, Notification, Recipe, RecipeType, User } from './models';
 import { Types } from 'mongoose';
 import { processRecipeIngredients } from './ingredient-catalog';
 
 jest.mock('./models', () => ({
-  AuditLog: {},
+  AuditLog: { create: jest.fn() },
   Ingredient: { find: jest.fn().mockReturnValue({
     select: jest.fn().mockReturnThis(), limit: jest.fn().mockReturnThis(), lean: jest.fn().mockResolvedValue([]),
   }) },
-  Notification: { insertMany: jest.fn() },
-  Recipe: { countDocuments: jest.fn(), find: jest.fn(), findById: jest.fn(), create: jest.fn(), findByIdAndUpdate: jest.fn() },
+  Notification: { insertMany: jest.fn(), updateOne: jest.fn(), deleteOne: jest.fn() },
+  Recipe: { countDocuments: jest.fn(), find: jest.fn(), findById: jest.fn(), create: jest.fn(), findByIdAndUpdate: jest.fn(), updateOne: jest.fn() },
   RecipeType: { countDocuments: jest.fn() },
   User: { find: jest.fn(), findById: jest.fn() },
 }));
@@ -181,9 +181,123 @@ describe('recipe list images', () => {
     ['POST', ['507f1f77bcf86cd799439012', 'comments']],
     ['POST', ['507f1f77bcf86cd799439012', 'rating']],
     ['POST', ['507f1f77bcf86cd799439012', 'save']],
+    ['PATCH', ['507f1f77bcf86cd799439012', 'comments', '507f1f77bcf86cd799439015']],
+    ['DELETE', ['507f1f77bcf86cd799439012', 'comments', '507f1f77bcf86cd799439015']],
   ])('requires authentication for %s %j', async (method, path) => {
     await expect(executeRecipes(method, path, new URLSearchParams(), {}, null))
       .rejects.toMatchObject({ status: 401 });
+  });
+});
+
+describe('recipe comment changes', () => {
+  const recipeAuthorId = '507f1f77bcf86cd799439011';
+  const recipeId = '507f1f77bcf86cd799439012';
+  const commenterId = '507f1f77bcf86cd799439013';
+  const adminId = '507f1f77bcf86cd799439014';
+  const commentId = '507f1f77bcf86cd799439015';
+  const path = [recipeId, 'comments', commentId];
+  const recipe = {
+    _id: recipeId, title: 'Pasta', shortDescription: 'Dinner', description: '', ingredients: [], steps: [],
+    preparationTime: '', servings: '', typeIds: [], createdBy: recipeAuthorId, ratings: [],
+    comments: [
+      { _id: '507f1f77bcf86cd799439016', userId: recipeAuthorId, text: 'Enjoy!', createdAt: new Date('2024-01-01T00:00:00Z') },
+      { _id: commentId, userId: commenterId, text: 'Great!', createdAt: new Date('2024-01-02T00:00:00Z') },
+    ],
+  };
+  const commenter = { id: commenterId, isAdmin: false };
+  const recipeAuthor = { id: recipeAuthorId, isAdmin: false };
+  const admin = { id: adminId, isAdmin: true };
+  const target = { _id: new Types.ObjectId(recipeId), 'comments._id': new Types.ObjectId(commentId) };
+  const notification = {
+    userId: recipeAuthorId, type: 'comment', recipeId: new Types.ObjectId(recipeId), actorUserId: commenterId, commentText: 'Great!',
+  };
+  const change = (method: string, auth: typeof admin, body: Record<string, unknown> = {}, to = path) =>
+    executeRecipes(method, to, new URLSearchParams(), body, auth);
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.spyOn(console, 'error').mockImplementation(() => {});
+    const query = { select: () => query, populate: () => query, lean: async () => recipe };
+    jest.mocked(Recipe.findById).mockReturnValue(query as never);
+    jest.mocked(Recipe.updateOne).mockResolvedValue({ matchedCount: 1 } as never);
+    jest.mocked(User.find).mockReset().mockReturnValue({ lean: async () => [
+      { _id: adminId, username: 'boss' }, { _id: commenterId, username: 'ana' },
+    ] } as never);
+  });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+  });
+
+  it('lets the author edit a comment and updates the recipe author notification', async () => {
+    const result = await change('PATCH', commenter, { text: '  Even better!  ' });
+
+    expect(Recipe.updateOne).toHaveBeenCalledWith(target, { $set: { 'comments.$.text': 'Even better!' } });
+    expect(Notification.updateOne).toHaveBeenCalledWith(notification, { $set: { commentText: 'Even better!' } });
+    expect(AuditLog.create).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ id: recipeId, comments: [{ text: 'Enjoy!' }, { id: commentId, author: { username: 'ana' } }] });
+  });
+
+  it('lets the author delete a comment together with its notification', async () => {
+    await expect(change('DELETE', commenter)).resolves.toMatchObject({ id: recipeId });
+
+    expect(Recipe.updateOne).toHaveBeenCalledWith(target, { $pull: { comments: { _id: new Types.ObjectId(commentId) } } });
+    expect(Notification.deleteOne).toHaveBeenCalledWith(notification);
+    expect(AuditLog.create).not.toHaveBeenCalled();
+  });
+
+  it('lets an admin delete the comment of another user and records it in the audit log', async () => {
+    await expect(change('DELETE', admin)).resolves.toMatchObject({ id: recipeId });
+
+    expect(Recipe.updateOne).toHaveBeenCalledWith(target, { $pull: { comments: { _id: new Types.ObjectId(commentId) } } });
+    expect(Notification.deleteOne).toHaveBeenCalledWith(notification);
+    expect(AuditLog.create).toHaveBeenCalledWith({
+      adminId, adminUsername: 'boss', action: 'delete_comment', targetId: commentId, targetName: '@ana · Pasta',
+    });
+  });
+
+  it.each([
+    ['PATCH', 'an admin', admin],
+    ['PATCH', 'the recipe author', recipeAuthor],
+    ['DELETE', 'the recipe author', recipeAuthor],
+    ['DELETE', 'an unrelated user', { id: '507f1f77bcf86cd799439017', isAdmin: false }],
+  ])('denies %s to %s', async (method, _who, auth) => {
+    await expect(change(method, auth, { text: 'Changed' })).rejects.toMatchObject({ status: 403 });
+    expect(Recipe.updateOne).not.toHaveBeenCalled();
+    expect(Notification.updateOne).not.toHaveBeenCalled();
+    expect(Notification.deleteOne).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['POST', [recipeId, 'comments']],
+    ['PATCH', path],
+  ])('validates the comment text on %s', async (method, to) => {
+    for (const text of [undefined, 5, '   ', 'x'.repeat(1001)]) {
+      await expect(change(method, commenter, { text }, to)).rejects.toMatchObject({ status: 400 });
+    }
+    expect(Recipe.findById).not.toHaveBeenCalled();
+  });
+
+  it('reports invalid, missing and concurrently deleted comments', async () => {
+    await expect(change('DELETE', admin, {}, [recipeId, 'comments', 'nope'])).rejects.toMatchObject({ status: 400 });
+    await expect(change('DELETE', admin, {}, [recipeId, 'comments', adminId]))
+      .rejects.toMatchObject({ status: 404, message: 'Komentar nije pronadjen' });
+    jest.mocked(Recipe.findById).mockReturnValueOnce({ select: () => ({ lean: async () => null }) } as never);
+    await expect(change('DELETE', admin)).rejects.toMatchObject({ status: 404, message: 'Recept nije pronadjen' });
+    expect(Recipe.updateOne).not.toHaveBeenCalled();
+
+    jest.mocked(Recipe.updateOne).mockResolvedValueOnce({ matchedCount: 0 } as never);
+    await expect(change('PATCH', commenter, { text: 'Changed' }))
+      .rejects.toMatchObject({ status: 404, message: 'Komentar nije pronadjen' });
+    expect(Notification.updateOne).not.toHaveBeenCalled();
+  });
+
+  it('completes the deletion when the notification and audit log are unavailable', async () => {
+    jest.mocked(Notification.deleteOne).mockRejectedValueOnce(new Error('unavailable'));
+    jest.mocked(AuditLog.create).mockRejectedValueOnce(new Error('unavailable'));
+
+    await expect(change('DELETE', admin)).resolves.toMatchObject({ id: recipeId });
+    expect(console.error).toHaveBeenCalledTimes(2);
   });
 });
 

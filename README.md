@@ -62,6 +62,11 @@ The user-recipes page reads current recipes from `recipes`, excluding recipes
 by `admin`. The one-time `recepti_korisnika` copy of existing user recipes is a
 snapshot and is not synchronized with later changes.
 
+Users can edit and delete their own recipe comments, and admins can delete any
+comment. Super admins can also delete comments from the "Svi komentari" tab of
+the admin panel. The recipe author's notification follows these changes, and
+deleting another user's comment is recorded in the audit log.
+
 Authentication, recipes, users, chat, notifications, and contact endpoints are
 served under `/api` by Next.js. The browser uses same-origin API requests.
 

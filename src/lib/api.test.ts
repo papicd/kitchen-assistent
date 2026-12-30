@@ -1,4 +1,4 @@
-import { ApiError, AuthError, getAdminComments, getRecipe, getRecipeTypes, getRecipesPage, getUserRecipesPage, searchIngredients, searchRecipes } from './api';
+import { ApiError, AuthError, deleteRecipeComment, getAdminComments, getRecipe, getRecipeTypes, getRecipesPage, getUserRecipesPage, searchIngredients, searchRecipes, updateRecipeComment } from './api';
 
 describe('api module', () => {
   beforeEach(() => {
@@ -20,6 +20,21 @@ describe('api module', () => {
     expect(await getAdminComments('token', { page: 2, limit: 10 })).toEqual(response);
     expect(fetchMock.mock.calls[0][0]).toBe('/api/users/admin/comments?page=2&limit=10');
     expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${'token'}`);
+  });
+
+  it('edits and deletes a recipe comment with authentication', async () => {
+    const fetchMock = global.fetch as unknown as jest.Mock;
+    const recipe = { id: 'recipe-id', comments: [] };
+    fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => recipe });
+
+    expect(await updateRecipeComment('recipe-id', 'comment-id', 'Changed', 'token')).toEqual(recipe);
+    expect(await deleteRecipeComment('recipe-id', 'comment-id', 'token')).toEqual(recipe);
+    for (const [url, options] of fetchMock.mock.calls) {
+      expect(url).toBe('/api/recipes/recipe-id/comments/comment-id');
+      expect(options.headers.Authorization).toContain('token');
+    }
+    expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: 'PATCH', body: '{"text":"Changed"}' });
+    expect(fetchMock.mock.calls[1][1].method).toBe('DELETE');
   });
 
   it('constructs AuthError with default message', () => {

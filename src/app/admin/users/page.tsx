@@ -6,6 +6,7 @@ import { ConfirmDialog } from "../../../components/ConfirmDialog";
 import { PageSpinner } from "../../../components/PageSpinner";
 import {
   createRecipeType,
+  deleteRecipeComment,
   deleteRecipeType,
   getAdminStats,
   getAdminComments,
@@ -87,10 +88,13 @@ export default function AdminUsersPage() {
   const [loadingAuditPreview, setLoadingAuditPreview] = useState(false);
   const [auditPreviewError, setAuditPreviewError] = useState("");
   const [comments, setComments] = useState<AdminComment[]>([]);
-  const [commentsPage, setCommentsPage] = useState(1);
+  const [commentsRequest, setCommentsRequest] = useState({ page: 1, silent: false });
   const [commentsTotalPages, setCommentsTotalPages] = useState(1);
   const [commentsLoading, setCommentsLoading] = useState(false);
   const [commentsError, setCommentsError] = useState("");
+  const [commentToDelete, setCommentToDelete] = useState<AdminComment | null>(null);
+  const [deletingComment, setDeletingComment] = useState(false);
+  const commentsPage = commentsRequest.page;
 
   // ── Load users ─────────────────────────────────────────────────
   useEffect(() => {
@@ -132,9 +136,9 @@ export default function AdminUsersPage() {
   useEffect(() => {
     if (!token || !user?.isSuperAdmin || activeTab !== "comments") return;
     let active = true;
-    setCommentsLoading(true);
+    setCommentsLoading(!commentsRequest.silent);
     setCommentsError("");
-    getAdminComments(token, { page: commentsPage, limit: 20 })
+    getAdminComments(token, { page: commentsRequest.page, limit: 20 })
       .then((response) => {
         if (active) { setComments(response.items); setCommentsTotalPages(response.totalPages); }
       })
@@ -143,7 +147,7 @@ export default function AdminUsersPage() {
       })
       .finally(() => { if (active) setCommentsLoading(false); });
     return () => { active = false; };
-  }, [activeTab, commentsPage, showApiError, t, token, user?.isSuperAdmin]);
+  }, [activeTab, commentsRequest, showApiError, t, token, user?.isSuperAdmin]);
 
   // ── Load stats ─────────────────────────────────────────────────
   useEffect(() => {
@@ -315,6 +319,34 @@ export default function AdminUsersPage() {
     }
   }
 
+  // ── Comment handlers ───────────────────────────────────────────
+  function goToCommentsPage(page: number) {
+    setCommentsRequest({ page, silent: false });
+  }
+
+  async function confirmDeleteComment() {
+    if (!token || !commentToDelete) return;
+
+    setDeletingComment(true);
+    try {
+      await deleteRecipeComment(commentToDelete.recipe.id, commentToDelete.id, token);
+      const remaining = comments.filter((comment) => comment !== commentToDelete);
+      setComments(remaining);
+      if (remaining.length === 0 && commentsPage > 1) {
+        goToCommentsPage(commentsPage - 1);
+      } else {
+        // The next page's first comment moves up here; load it without collapsing the list into a spinner.
+        setCommentsRequest({ page: commentsPage, silent: true });
+      }
+      showSuccess(t("commentDeletedSuccess"));
+    } catch (err) {
+      showApiError(err, t("deleteError"));
+    } finally {
+      setCommentToDelete(null);
+      setDeletingComment(false);
+    }
+  }
+
   // ── User search handlers ───────────────────────────────────────
   function submitUserSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -343,6 +375,7 @@ export default function AdminUsersPage() {
       create_ingredient: t("auditActionCreateIngredient"),
       update_ingredient: t("auditActionUpdateIngredient"),
       delete_ingredient: t("auditActionDeleteIngredient"),
+      delete_comment: t("auditActionDeleteComment"),
     };
     return map[action] ?? action;
   }
@@ -408,6 +441,16 @@ export default function AdminUsersPage() {
           loading={deletingTypeId === typeDeleteConfirm.type.id}
           onConfirm={confirmDeleteType}
           onCancel={() => setTypeDeleteConfirm(null)}
+        />
+      ) : null}
+
+      {commentToDelete ? (
+        <ConfirmDialog
+          title={t("deleteComment")}
+          description={t("deleteCommentConfirm")}
+          loading={deletingComment}
+          onConfirm={confirmDeleteComment}
+          onCancel={() => { if (!deletingComment) setCommentToDelete(null); }}
         />
       ) : null}
 
@@ -763,13 +806,18 @@ export default function AdminUsersPage() {
                     <time dateTime={comment.createdAt}>{formatDate(comment.createdAt)}</time>
                   </div>
                   <p>{comment.text}</p>
+                  <div className={styles.typeActions}>
+                    <button type="button" className={styles.danger} aria-label={t("deleteComment")} onClick={() => setCommentToDelete(comment)}>
+                      {t("delete")}
+                    </button>
+                  </div>
                 </article>
               ))}
             </div> : null}
             {!commentsLoading && !commentsError && commentsTotalPages > 1 ? <div className={styles.pagination}>
-              <button type="button" className={styles.secondary} disabled={commentsPage <= 1} onClick={() => setCommentsPage((page) => page - 1)}>{t("previous")}</button>
+              <button type="button" className={styles.secondary} disabled={commentsPage <= 1} onClick={() => goToCommentsPage(commentsPage - 1)}>{t("previous")}</button>
               <span className={styles.pageInfo}>{t("adminUsersPagination", { page: commentsPage, totalPages: commentsTotalPages })}</span>
-              <button type="button" className={styles.secondary} disabled={commentsPage >= commentsTotalPages} onClick={() => setCommentsPage((page) => page + 1)}>{t("next")}</button>
+              <button type="button" className={styles.secondary} disabled={commentsPage >= commentsTotalPages} onClick={() => goToCommentsPage(commentsPage + 1)}>{t("next")}</button>
             </div> : null}
           </div>
         ) : null}

@@ -1,7 +1,7 @@
 import { fireEvent, render, screen } from "@testing-library/react";
-import { waitFor } from "@testing-library/dom";
+import { waitFor, within } from "@testing-library/dom";
 import RecipeDetailsPage from "./page";
-import { addRecipeComment, addRecipeToCollection, getRecipe, getRecipeCollections, getSavedRecipes, rateRecipe } from "@/lib/api";
+import { addRecipeComment, addRecipeToCollection, deleteRecipeComment, getRecipe, getRecipeCollections, getSavedRecipes, rateRecipe, updateRecipeComment } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 
 jest.mock("next/navigation", () => ({
@@ -12,6 +12,7 @@ jest.mock("@/lib/api", () => ({
   addRecipeToCollection: jest.fn(), addRecipeComment: jest.fn(), deleteRecipe: jest.fn(),
   getRecipeCollections: jest.fn(), getRecipe: jest.fn(), getSavedRecipes: jest.fn(),
   rateRecipe: jest.fn(), toggleSaveRecipe: jest.fn(),
+  deleteRecipeComment: jest.fn(), updateRecipeComment: jest.fn(),
 }));
 jest.mock("@/lib/auth", () => ({ useAuth: jest.fn() }));
 jest.mock("@/lib/useTranslation", () => ({ useTranslation: () => ({ t: translate, language: "en" }) }));
@@ -106,5 +107,107 @@ describe("public recipe details", () => {
     expect(screen.queryByRole("button", { name: "addToCollection" })).not.toBeInTheDocument();
     fireEvent.click(select);
     await waitFor(() => expect(getRecipeCollections).toHaveBeenCalledTimes(2));
+  });
+
+  describe("comment actions", () => {
+    const commenter = { ...author, id: "507f1f77bcf86cd799439013", username: "mila" };
+    const other = { ...author, id: "507f1f77bcf86cd799439014", username: "petar" };
+    const [ownerComment] = recipe.comments;
+    const comment = { id: "comment-2", text: "Too salty", createdAt: "2026-01-02T10:00:00Z", isRecipeOwner: false, author: commenter };
+    const discussed = { ...recipe, comments: [ownerComment, comment] };
+
+    async function renderAs(user: typeof author | null) {
+      jest.mocked(useAuth).mockReturnValue({
+        token: user ? "token" : null, user, isLoggedIn: Boolean(user), showApiError, showSuccess,
+      } as unknown as ReturnType<typeof useAuth>);
+      render(<RecipeDetailsPage />);
+      return within((await screen.findByText("Too salty")).closest("article")!);
+    }
+
+    beforeEach(() => {
+      jest.mocked(getRecipe).mockResolvedValue(discussed);
+    });
+
+    it.each([
+      { who: "guests", user: null, edit: [], remove: [] },
+      { who: "the comment author", user: commenter, edit: ["Too salty"], remove: ["Too salty"] },
+      { who: "the recipe author", user: author, edit: ["Delicious!"], remove: ["Delicious!"] },
+      { who: "other users", user: other, edit: [], remove: [] },
+      { who: "admins", user: { ...other, isAdmin: true }, edit: [], remove: ["Delicious!", "Too salty"] },
+    ])("offers the allowed actions to $who", async ({ user, edit, remove }) => {
+      await renderAs(user);
+      const commentsWith = (name: string) => discussed.comments.map(({ text }) => text)
+        .filter((text) => within(screen.getByText(text).closest("article")!).queryByRole("button", { name }));
+      expect(commentsWith("editComment")).toEqual(edit);
+      expect(commentsWith("deleteComment")).toEqual(remove);
+    });
+
+    it("saves an edited comment", async () => {
+      jest.mocked(updateRecipeComment).mockResolvedValue({ ...discussed, comments: [ownerComment, { ...comment, text: "Just right" }] });
+      const card = await renderAs(commenter);
+      fireEvent.click(card.getByRole("button", { name: "editComment" }));
+      const input = card.getByRole("textbox", { name: "editComment" });
+      expect(input).toHaveValue("Too salty");
+      expect(input).toHaveFocus();
+      expect(input).toHaveProperty("selectionStart", "Too salty".length);
+
+      fireEvent.change(input, { target: { value: "  " } });
+      expect(card.getByRole("button", { name: "save" })).toBeDisabled();
+      fireEvent.change(input, { target: { value: "Just right" } });
+      fireEvent.click(card.getByRole("button", { name: "save" }));
+
+      await waitFor(() => expect(card.queryByRole("textbox")).not.toBeInTheDocument());
+      expect(card.getByText("Just right")).toBeInTheDocument();
+      expect(updateRecipeComment).toHaveBeenCalledWith(recipe.id, "comment-2", "Just right", "token");
+      expect(card.getByRole("button", { name: "editComment" })).toHaveFocus();
+      expect(showSuccess).toHaveBeenCalledWith("commentUpdatedSuccess");
+    });
+
+    it("keeps the draft when saving fails and discards it on cancel", async () => {
+      const error = new Error("offline");
+      jest.mocked(updateRecipeComment).mockRejectedValue(error);
+      const card = await renderAs(commenter);
+      fireEvent.click(card.getByRole("button", { name: "editComment" }));
+      fireEvent.change(card.getByRole("textbox"), { target: { value: "Just right" } });
+      fireEvent.click(card.getByRole("button", { name: "save" }));
+
+      await waitFor(() => expect(showApiError).toHaveBeenCalledWith(error, "commentError"));
+      await waitFor(() => expect(card.getByRole("button", { name: "cancel" })).toBeEnabled());
+      expect(card.getByRole("textbox")).toHaveValue("Just right");
+
+      fireEvent.click(card.getByRole("button", { name: "cancel" }));
+      expect(card.getByText("Too salty")).toBeInTheDocument();
+      fireEvent.click(card.getByRole("button", { name: "editComment" }));
+      expect(card.getByRole("textbox")).toHaveValue("Too salty");
+      expect(updateRecipeComment).toHaveBeenCalledTimes(1);
+    });
+
+    it("deletes a comment only after confirmation", async () => {
+      jest.mocked(deleteRecipeComment).mockResolvedValue(recipe);
+      const card = await renderAs(commenter);
+      fireEvent.click(card.getByRole("button", { name: "deleteComment" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "cancel" }));
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(deleteRecipeComment).not.toHaveBeenCalled();
+
+      fireEvent.click(card.getByRole("button", { name: "deleteComment" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "delete" }));
+      await waitFor(() => expect(screen.queryByText("Too salty")).not.toBeInTheDocument());
+      expect(deleteRecipeComment).toHaveBeenCalledWith(recipe.id, "comment-2", "token");
+      expect(screen.getByText("Delicious!")).toBeInTheDocument();
+      expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument();
+      expect(showSuccess).toHaveBeenCalledWith("commentDeletedSuccess");
+    });
+
+    it("keeps the comment when deleting fails", async () => {
+      const error = new Error("offline");
+      jest.mocked(deleteRecipeComment).mockRejectedValue(error);
+      const card = await renderAs(commenter);
+      fireEvent.click(card.getByRole("button", { name: "deleteComment" }));
+      fireEvent.click(within(screen.getByRole("alertdialog")).getByRole("button", { name: "delete" }));
+      await waitFor(() => expect(screen.queryByRole("alertdialog")).not.toBeInTheDocument());
+      expect(showApiError).toHaveBeenCalledWith(error, "deleteError");
+      expect(screen.getByText("Too salty")).toBeInTheDocument();
+    });
   });
 });
